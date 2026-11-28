@@ -64,7 +64,7 @@ CREATE TABLE courses (
 -- One offering of a course in a session. Never deleted, only cancelled.
 -- class_number is SJSU's registration number. Unique within a session.
 CREATE TABLE sections (
-  section_id          INT,
+  section_id          INT AUTO_INCREMENT,
   course_id           INT         NOT NULL,
   session_id          INT         NOT NULL,
   class_number        INT         NOT NULL,
@@ -229,7 +229,7 @@ CREATE TABLE plan_entries (
 
 -- One bottleneck risk result for a course in a term.
 CREATE TABLE bottleneck_scores (
-  score_id               INT,
+  score_id               INT AUTO_INCREMENT,
   course_id              INT      NOT NULL,
   term_id                INT      NOT NULL,
   computed_at            DATETIME NOT NULL,

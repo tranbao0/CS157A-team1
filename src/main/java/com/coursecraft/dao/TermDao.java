@@ -65,4 +65,19 @@ public class TermDao {
 		}
 		return terms;
 	}
+
+	// lists every term in time order for admin section upkeep
+	public List<Term> findAll(Connection connection) throws SQLException {
+		String sql = "SELECT term_id, CONCAT(season, ' ', year) AS label FROM terms "
+				+ "ORDER BY year, FIELD(season, 'Winter', 'Spring', 'Summer', 'Fall')";
+	
+		List<Term> terms = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql);
+				ResultSet rs = statement.executeQuery()) {
+			while (rs.next()) {
+				terms.add(new Term(rs.getInt("term_id"), rs.getString("label")));
+			}
+		}
+		return terms;
+	}
 }
