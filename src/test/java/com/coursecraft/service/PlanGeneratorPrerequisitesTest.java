@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CourseDao;
+import com.coursecraft.dao.GePickDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
@@ -36,7 +37,7 @@ import com.coursecraft.util.Db;
 class PlanGeneratorPrerequisitesTest {
 
 	@Test
-	void generatedPlanCoversCoreGeAndMeetsPrerequisites() throws SQLException {
+	void generatedPlanCoversGeAndMeetsPrerequisites() throws SQLException {
 		List<String> failures = new ArrayList<>();
 		try (Connection connection = Db.getConnection()) {
 			List<Integer> students = new ArrayList<>();
@@ -76,7 +77,7 @@ class PlanGeneratorPrerequisitesTest {
 		PrerequisiteDao prerequisites = new PrerequisiteDao();
 		List<PrerequisiteGroup> groups = prerequisites.findOpenGroups(connection, studentId, year);
 		Map<Integer, List<String>> placements = prerequisites.findPlacementOptions(connection);
-		checkCoreGe(connection, studentId, plan, planned, suggestedIds, groups, placements, failures);
+		checkGeCoverage(connection, studentId, plan, planned, suggestedIds, groups, placements, failures);
 
 		PrerequisiteCheck check = new PrerequisiteCheck();
 		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
@@ -92,9 +93,34 @@ class PlanGeneratorPrerequisitesTest {
 		}
 	}
 
-	private void checkCoreGe(Connection connection, int studentId, GeneratedPlan plan, List<PlannedCourse> planned,
+	private Set<Integer> otherMajorCourseIds(Connection connection, int studentId) throws SQLException {
+		String sql = "SELECT rc.course_id, rc.requirement_type, rc.roadmap_id = s.roadmap_id AS own_roadmap "
+				+ "FROM requires_course rc CROSS JOIN students s WHERE s.student_id = ?";
+		Set<Integer> otherMajorIds = new HashSet<>();
+		Set<Integer> ownIds = new HashSet<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, studentId);
+			try (ResultSet rows = statement.executeQuery()) {
+				while (rows.next()) {
+					int courseId = rows.getInt("course_id");
+					if (rows.getBoolean("own_roadmap")) {
+						ownIds.add(courseId);
+					} else if ("Major".equals(rows.getString("requirement_type"))) {
+						otherMajorIds.add(courseId);
+					}
+				}
+			}
+		}
+		otherMajorIds.removeAll(ownIds);
+		return otherMajorIds;
+	}
+
+	private void checkGeCoverage(Connection connection, int studentId, GeneratedPlan plan, List<PlannedCourse> planned,
 			Set<Integer> suggestedIds, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 			List<String> failures) throws SQLException {
+		Set<Integer> excludedIds = otherMajorCourseIds(connection, studentId);
+		assertEquals(excludedIds, new GePickDao().findOtherMajorCourseIds(connection, studentId),
+				"Other major courses for student " + studentId);
 		Set<Integer> plannedIds = new HashSet<>();
 		for (PlannedCourse row : planned) {
 			plannedIds.add(row.getCourseId());
@@ -128,6 +154,10 @@ class PlanGeneratorPrerequisitesTest {
 			Set<String> areas = coveredAreas(course);
 			covered.addAll(areas);
 			if (suggestedIds.contains(course.getCourseId())) {
+				if (course.getGeAreaCode() != null && excludedIds.contains(course.getCourseId())) {
+					failures.add("Student " + studentId + ", area " + course.getGeAreaCode() + ": "
+							+ course.getCode() + " belongs to another major");
+				}
 				for (String area : areas) {
 					if (reserved.contains(area)) {
 						failures.add("Student " + studentId + ", area " + area + ": "
@@ -159,12 +189,13 @@ class PlanGeneratorPrerequisitesTest {
 		CourseCodeOrder order = new CourseCodeOrder();
 		for (RoadmapGeStatus area : roadmap.findGeAreasForStudent(connection, studentId)) {
 			String code = area.getCode();
-			if (code.startsWith("UD") || area.isFulfilled() || covered.contains(code) || reserved.contains(code)) {
+			if (area.isFulfilled() || covered.contains(code) || reserved.contains(code)) {
 				continue;
 			}
 			TranscriptCourse top = null;
 			for (TranscriptCourse course : catalog) {
-				if (!code.equals(course.getGeAreaCode()) || course.isPassed()) {
+				if (!code.equals(course.getGeAreaCode()) || course.isPassed()
+						|| excludedIds.contains(course.getCourseId())) {
 					continue;
 				}
 				int risk = riskRank(risks.get(course.getCourseId()));

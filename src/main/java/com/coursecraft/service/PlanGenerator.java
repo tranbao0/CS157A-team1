@@ -15,6 +15,7 @@ import java.util.TreeMap;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CourseDao;
+import com.coursecraft.dao.GePickDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
@@ -57,7 +58,8 @@ public class PlanGenerator {
 		GeneratedPlan plan = mapCourses(courses, sessions, new PlanEntryDao().findForStudent(connection, studentId),
 				prerequisites.findOpenGroups(connection, studentId, year), prerequisites.findPlacementOptions(connection),
 				udRule, catalog, new BottleneckScoreDao().findNewestRisks(connection),
-				roadmap.findGeAreasForStudent(connection, studentId));
+				roadmap.findGeAreasForStudent(connection, studentId),
+				new GePickDao().findOtherMajorCourseIds(connection, studentId));
 		Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 		for (ProposedTerm term : plan.getTerms()) {
 			if (gradTermId != null && gradTermId == term.getTermId()) {
@@ -71,6 +73,13 @@ public class PlanGenerator {
 			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
 			List<RoadmapGeStatus> geAreas) {
+		return mapCourses(courses, sessions, saved, groups, placements, udRule, catalog, risks, geAreas, Set.of());
+	}
+
+	static GeneratedPlan mapCourses(List<RoadmapCourse> courses, List<SessionInfo> sessions,
+			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
+			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
+			List<RoadmapGeStatus> geAreas, Set<Integer> otherMajorCourseIds) {
 		GeneratedPlan plan = new GeneratedPlan();
 		List<RoadmapCourse> pending = findMissing(courses);
 		pending.sort(new RoadmapOrder());
@@ -104,7 +113,8 @@ public class PlanGenerator {
 			}
 		}
 		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
-		finishPlacement(plan, result, earliest, geAreas, sessions, groups, placements, udRule, catalog, risks);
+		finishPlacement(plan, result, earliest, geAreas, sessions, groups, placements, udRule, catalog, risks,
+				otherMajorCourseIds);
 		Comparator<ProposedEntry> displayOrder = new ProposedEntryOrder();
 		for (Map.Entry<Integer, List<ProposedEntry>> group : result.entries.entrySet()) {
 			SessionInfo session = sessions.get(group.getKey());
@@ -124,7 +134,7 @@ public class PlanGenerator {
 	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest,
 			List<RoadmapGeStatus> geAreas, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog,
-			Map<Integer, String> risks) {
+			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds) {
 		Set<String> covered = new HashSet<>();
 		for (PlannedCourse row : result.planned) {
 			coverGeAreas(covered, catalog.get(row.getCourseId()));
@@ -138,12 +148,12 @@ public class PlanGenerator {
 		Map<String, List<TranscriptCourse>> optionsByArea = new TreeMap<>();
 		for (RoadmapGeStatus area : geAreas) {
 			String code = area.getCode();
-			if (!code.startsWith("UD") && !area.isFulfilled() && !covered.contains(code) && !reserved.contains(code)) {
+			if (!area.isFulfilled() && !covered.contains(code) && !reserved.contains(code)) {
 				optionsByArea.put(code, new ArrayList<>());
 			}
 		}
 		for (TranscriptCourse course : catalog.values()) {
-			if (course.getGeAreaCode() == null) {
+			if (course.getGeAreaCode() == null || otherMajorCourseIds.contains(course.getCourseId())) {
 				continue;
 			}
 			List<TranscriptCourse> options = optionsByArea.get(course.getGeAreaCode());
