@@ -582,11 +582,6 @@ a.chip.is-on:hover {
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-soft);
 }
-.card--dashed {
-  background: transparent;
-  border: 1px dashed var(--line-3);
-  padding: 1.375rem;
-}
 
 .card__title {
   margin: .625rem 0 .5rem;
@@ -602,34 +597,6 @@ a.chip.is-on:hover {
   margin: .5rem 0 .375rem;
   font-size: 1rem;
   font-weight: 700;
-}
-.card--dashed .card__title { margin-top: 0; font-size: 1rem; }
-
-/* empty plan card: little road, you at start, open stops ahead, star at end */
-.mini-road {
-  display: block;
-  width: 100%;
-  max-width: 17.5rem;
-  height: auto;
-  margin: 1rem 0 .25rem;
-  overflow: visible;
-}
-/* signed-in card wraps title in .plan-summary, so second selector keeps same gap there */
-.mini-road + .card__subtitle,
-.mini-road + .plan-summary > .card__subtitle:first-child { margin-top: .5rem; }
-.mini-road__path {
-  fill: none;
-  stroke: var(--art-road);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-  stroke-dasharray: 5 7;
-}
-.mini-road__todo { fill: var(--surface); stroke: var(--art-road); stroke-width: 2; }
-.mini-road__goal { fill: var(--amber); stroke: var(--amber-deep); stroke-width: 1; stroke-linejoin: round; }
-.mini-road__you  { fill: var(--sjsu); stroke: var(--surface); stroke-width: 3; }
-.mini-road__halo { fill: var(--sjsu); opacity: 0; transform-box: fill-box; transform-origin: center; }
-@media (prefers-reduced-motion: no-preference) {
-  .mini-road__halo { animation: road-ping 2.4s var(--ease-out) infinite; }
 }
 
 .card__body {
@@ -820,128 +787,6 @@ a.chip.is-on:hover {
   color: var(--ink-2);
 }
 
-/*
-  My plan page draws terms as stations on one dashed track, same road language as sign-in art and mini road.
-  Track and station rings use --ink-4, which keeps 3.9:1 even where gold road art shows through glass card.
-  Station center sits .875rem below term top, so track segments start and end on station centers.
-*/
-.plan-summary--page { margin-top: 1.5rem; container-type: inline-size; }
-/* remove result banners keep same gap under intro note as track keeps under them */
-.narrow--wide > .banner { margin: 1.25rem 0 0; }
-
-/* page list drops rail scroll box, since whole page scrolls */
-.plan-terms--page {
-  max-height: none;
-  overflow: visible;
-  margin: 0;
-  padding: 0;
-}
-/* each term indents past track and leaves room before next station */
-.plan-terms--page .plan-term {
-  position: relative;
-  margin: 0;
-  padding: 0 0 2.25rem 2.75rem;
-  border: 0;
-}
-.plan-terms--page .plan-term:last-child { padding-bottom: 0; }
-
-/* dashed segment runs from this station down to next one, last station ends track */
-.plan-terms--page .plan-term:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  top: .875rem;
-  bottom: -.875rem;
-  left: .5625rem;
-  width: .125rem;
-  background: repeating-linear-gradient(to bottom, var(--ink-4) 0 .5rem, transparent .5rem .875rem);
-}
-
-/* station marker copies open stop from road art: white disc with road ring */
-.plan-terms--page .plan-term__head::before {
-  content: "";
-  position: absolute;
-  top: .25rem;
-  left: 0;
-  z-index: 1;
-  box-sizing: border-box;
-  width: 1.25rem;
-  height: 1.25rem;
-  background: var(--surface);
-  border: .1875rem solid var(--ink-4);
-  border-radius: var(--r-round);
-}
-/* first station shows blue "you" dot with soft halo, since plan starts where student stands now */
-.plan-terms--page .plan-term:first-child .plan-term__head::before {
-  background: var(--sjsu);
-  border-color: var(--surface);
-  box-shadow: 0 0 0 .0625rem var(--sjsu), 0 0 0 .375rem color-mix(in srgb, var(--sjsu) 18%, transparent);
-}
-/* graduation term from Profile turns into gold goal star with ink edge like road check marks, star value is --amber (#FDC23B) and --ink (#16233F) */
-.plan-terms--page .plan-term--grad:not(:first-child) .plan-term__head::before {
-  top: 0;
-  left: -.25rem;
-  width: 1.75rem;
-  height: 1.75rem;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24'%3E%3Cpath d='M0 -10.5Q1.7 -1.7 10.5 0Q1.7 1.7 0 10.5Q-1.7 1.7 -10.5 0Q-1.7 -1.7 0 -10.5Z' fill='%23FDC23B' stroke='%2316233F' stroke-width='1.4' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  border: 0;
-  border-radius: 0;
-}
-/* petition term gets red outer ring on any marker kind, so station itself warns before student reads text */
-.plan-terms--page .plan-term:has(.plan-warn--petition) .plan-term__head::before {
-  box-shadow: 0 0 0 .1875rem var(--surface), 0 0 0 .375rem var(--danger);
-  border-radius: var(--r-round);
-}
-
-/* term name grows to page heading scale here, line height matches station so name sits level with marker */
-.plan-terms--page .plan-term__name { font-size: 1.125rem; line-height: 1.75rem; }
-.plan-terms--page .plan-term__units { font-size: .875rem; }
-
-/* course list reads like ledger: thin rules between rows, no gap, so rows keep even height */
-.plan-terms--page .plan-term__courses { gap: 0; margin-top: .625rem; }
-/* wide row puts code, name, badge and Remove in fixed columns so every row lines up down track */
-.plan-terms--page .plan-course {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 4.75rem auto;
-  align-items: baseline;
-  gap: .25rem .75rem;
-  padding: .3125rem 0;
-  border-top: 1px solid var(--line-2);
-}
-.plan-terms--page .plan-course:last-child { border-bottom: 1px solid var(--line-2); }
-.plan-terms--page .plan-course__code { grid-column: 1; font-size: .9375rem; }
-/* course name follows code in muted ink, so code stays easy to scan down list, text contrast is 6.9:1 */
-.plan-course__title { grid-column: 2; min-width: 0; font-size: .875rem; color: var(--ink-3); }
-.plan-terms--page .plan-course .risk { grid-column: 3; justify-self: start; }
-.plan-course__remove { grid-column: 4; justify-self: end; margin: 0; }
-.plan-terms--page .plan-course__dep { grid-column: 2 / -1; }
-
-/* Remove stays visible as quiet text, border shows on hover and keyboard focus so it still reads as button */
-.plan-course__remove .btn {
-  color: var(--ink-3);
-  border-color: transparent;
-}
-.plan-course__remove .btn:not(:disabled):hover,
-.plan-course__remove .btn:focus-visible { color: var(--ink); border-color: var(--line-3); }
-
-/* narrow box stacks name under code and centers Remove beside both lines, so phone rows stay tight */
-@container (max-width: 34rem) {
-  .plan-terms--page .plan-course { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: .125rem; }
-  .plan-terms--page .plan-course__code { grid-row: 1; }
-  .plan-terms--page .plan-course .risk { grid-row: 1; grid-column: 2; }
-  .plan-course__remove { grid-row: 1 / 3; grid-column: 3; align-self: center; }
-  .plan-course__title { grid-row: 2; grid-column: 1 / 3; }
-  .plan-terms--page .plan-course__dep { grid-column: 1 / -1; }
-}
-
-/* empty plan gets dashed panel like .state, so blank page still looks intentional */
-.plan-summary--page:has(> .card__title) {
-  padding: 2.5rem 1.5rem;
-  text-align: center;
-  border: 1px dashed var(--line-3);
-  border-radius: var(--r-lg);
-}
-.plan-summary--page > .card__title { margin-top: 0; }
-
 /* 10. Empty and error states */
 .state {
   padding: 3.5rem 1.5rem;
@@ -962,7 +807,6 @@ a.chip.is-on:hover {
   border: 1px solid;
   border-radius: var(--r-md);
 }
-.banner--warn  { color: var(--ink); background: var(--med-bg);  border-color: var(--med-line); }
 .banner--error { color: var(--ink); background: var(--high-bg); border-color: var(--high-line); }
 /* success banner borrows low risk green, so saved message reads as done */
 .banner--ok    { color: var(--low-ink); background: var(--low-bg); border-color: var(--low-line); }
@@ -1054,8 +898,6 @@ body:has(> .narrow) > .site-footer {
   box-shadow: var(--shadow-soft);
 }
 .narrow__title { margin-bottom: 1.5rem; }
-/* wide modifier gives My plan track room for code, name, badge and Remove on one row, while Remove stays close enough to scan */
-.narrow--wide { max-width: 48rem; }
 
 .stack { display: flex; flex-direction: column; gap: 1.125rem; }
 .field { display: flex; flex-direction: column; gap: .4rem; }
@@ -1463,10 +1305,6 @@ body:has(> .get-started[open]) { overflow: hidden; }
   0%   { opacity: .45; transform: scale(.318); }
   100% { opacity: 0; transform: scale(1); }
 }
-@keyframes road-ping {
-  0%       { opacity: .45; transform: scale(1); }
-  70%, 100% { opacity: 0; transform: scale(2.6); }
-}
 @keyframes road-twinkle {
   0%, 100% { transform: scale(.85) rotate(0); }
   50%      { transform: scale(1.1) rotate(45deg); }
@@ -1741,12 +1579,6 @@ body:has(> .site-footer) {
 .site-footer p { margin: 0; max-width: 66rem; text-wrap: pretty; }
 
 /* 19. Course progress rows, completion search, and degree requirements. */
-.layout--split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 56rem) {
-  .layout--split { grid-template-columns: minmax(0, 1fr); }
-}
-.tx-form { min-width: 0; }
-.tx-side { display: flex; flex-direction: column; gap: 2rem; min-width: 0; }
 .tx-audit, .tx-search { min-width: 0; }
 .tx-audit > :last-child { margin-bottom: 0; }
 .tx-section__title { margin: 0 0 .25rem; font-size: 1.375rem; font-weight: 700; letter-spacing: -.015em; }
@@ -1757,27 +1589,8 @@ body:has(> .site-footer) {
 .tx-section__head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin: 0 0 1rem; }
 .tx-section__head .tx-section__title { margin: 0; }
 
-/* transcript upload, sits in page head */
-.tx-import { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2rem; }
-.tx-import .pagehead__text { flex: 1 1 24rem; max-width: 40rem; }
-.tx-import__controls { display: flex; flex-direction: column; align-items: center; gap: .5rem; flex: 0 1 26rem; min-width: 0; text-align: center; }
-.tx-import__file { max-width: 100%; font: inherit; font-size: .875rem; color: var(--ink-3); }
-.tx-import__file::file-selector-button {
-  min-height: 2.75rem;
-  margin-right: .75rem;
-  padding: 0 1.125rem;
-  font: inherit;
-  font-weight: 600;
-  color: var(--on-ink);
-  background: var(--ink);
-  border: 0;
-  border-radius: var(--r-md);
-  cursor: pointer;
-}
-.tx-import__file:focus-visible { outline: 2px solid var(--sjsu); outline-offset: 2px; border-radius: var(--r-md); }
 .tx-import__status { margin: 0; font-size: .875rem; color: var(--ink-2); }
 .tx-import__status:empty { display: none; }
-.tx-actions { display: flex; justify-content: flex-end; }
 
 .tx-group { margin: 0 0 2rem; }
 .tx-group__title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .75rem; margin: 0; font-size: 1.125rem; font-weight: 700; letter-spacing: -.01em; }
@@ -1797,16 +1610,8 @@ body:has(> .site-footer) {
 .tx-code { font-size: .9375rem; font-weight: 600; }
 .tx-label .tx-code { white-space: nowrap; }
 .tx-title { font-size: .875rem; color: var(--ink-2); overflow-wrap: anywhere; }
-.tx-units { font-size: .8125rem; color: var(--ink-3); white-space: nowrap; }
 .tx-view { font-size: .875rem; white-space: nowrap; }
 
-.tx-fold .tx-list { border: 0; border-radius: 0; background: none; }
-.tx-more { border-top: 1px solid var(--line-2); }
-.tx-more > summary { padding: .625rem 1rem; color: var(--sjsu); font-size: .875rem; cursor: pointer; }
-.tx-more > summary:hover { color: var(--sjsu-dark); }
-.tx-more > summary:focus-visible { outline-offset: -2px; }
-.tx-more[open] .tx-more__closed, .tx-more:not([open]) .tx-more__open { display: none; }
-.tx-more[open] > .tx-list { border-top: 1px solid var(--line-2); }
 /* header.js hides header after jump, so offset keeps heading clear of top bar only */
 #tx-search-title { scroll-margin-top: calc(var(--topbar-total-h) + var(--stick-gap)); }
 @media (width > 56rem) {
@@ -1821,12 +1626,9 @@ body:has(> .site-footer) {
 .rm-bar > span:first-child { border-radius: 999px 0 0 999px; }
 .is-planned > .rm-mark { background: var(--amber); border-color: var(--amber-deep); color: var(--ink); }
 .rm-row.is-planned { background: color-mix(in srgb, var(--amber) 13%, var(--surface)); }
-.rm-done--plan { color: var(--rm-gold-ink); }
 .rm-plan-meta { font-weight: 600; color: var(--rm-gold-ink); }
 
 .tx-audit > .tx-section__title:first-child { display: block; min-height: 0; }
-@media (width > 56rem) { .tx-side > section:first-child > .tx-section__title:first-child { display: flex; align-items: center; min-height: 2.75rem; } }
-.tx-side > .tx-audit { padding-top: 1.75rem; border-top: 1px solid var(--line); }
 
 .rm-progress { margin: .75rem 0 1.5rem; }
 .rm-progress__text { margin: 0 0 .5rem; font-size: .9375rem; color: var(--ink-2); }
@@ -1846,14 +1648,10 @@ details.rm-term[open] > summary::after { content: "Hide"; }
 details.rm-term > summary .tx-group__count { color: var(--low-ink); }
 .rm-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--line-3); border-radius: 50%; color: #fff; }
 .rm-mark svg { width: .875rem; height: .875rem; }
-.is-done > .rm-mark, .rm-mark--sm { background: var(--rm-green); border-color: var(--rm-green); }
-.rm-mark--sm { width: 1.125rem; height: 1.125rem; }
+.is-done > .rm-mark { background: var(--rm-green); border-color: var(--rm-green); }
 .rm-row.is-done { background: color-mix(in srgb, var(--low-bg) 55%, var(--surface)); }
 .rm-row.is-done .tx-title, .rm-row.is-done .tx-meta { color: var(--ink-3); }
-.rm-done { font-size: .8125rem; font-weight: 600; color: var(--low-ink); white-space: nowrap; }
 @media (max-width: 40rem) {
-  .rm-row .tx-units { display: none; }
-  .rm-done { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   details.rm-term > summary { grid-template-columns: auto 1fr auto; }
   details.rm-term > summary .tx-group__count { grid-column: 2; }
   details.rm-term > summary::after { grid-column: 3; grid-row: 1; }
@@ -1888,13 +1686,10 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .progress-help > summary { cursor: pointer; color: var(--sjsu); }
 .progress-help p { max-width: 70ch; line-height: 1.5; }
 .progress-tools { margin: 1.5rem 0; border-block: 1px solid var(--line); }
-.progress-terms > summary .tx-group__count { margin-left: .5rem; }
 .progress-tools > details { padding: .875rem 0; }
 .progress-tools > details + details { border-top: 1px solid var(--line); }
 .progress-tools > details > summary { cursor: pointer; color: var(--sjsu); min-height: 1.5rem; }
 .progress-tools > details[open] > summary { margin-bottom: 1rem; }
-.progress-plan-term { margin: 1.25rem 0; }
-.progress-plan-term h3 { font-size: 1rem; font-weight: 600; margin: 0 0 .5rem; }
 .progress-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1.5rem; }
 .progress-edit-bar .tx-group__note { flex: 1 1 20rem; margin: 0; }
 .progress-page .tx-audit { padding: 0; border: 0; }
@@ -1914,10 +1709,6 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .progress-course-link { display: flex; flex-wrap: wrap; gap: .25rem .875rem; align-items: baseline; width: fit-content; text-decoration: none; }
 .progress-course-link .tx-code { text-decoration: underline; text-decoration-color: var(--sjsu-line); text-underline-offset: .2em; }
 .progress-course-link .tx-title { color: var(--ink-2); }
-.progress-plan { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; font-size: .8125rem; }
-.progress-plan form { margin-left: auto; }
-.progress-plan .btn { min-height: 2.75rem; }
-.progress-plan .plan-course__dep { flex-basis: 100%; }
 .progress-check { accent-color: var(--sjsu); }
 .progress-page .progress-check { width: 1.25rem; height: 1.25rem; flex: none; }
 .progress-page:not(.has-progress-script) .rm-row:has(.progress-check) > .rm-mark { display: none; }
@@ -1925,12 +1716,9 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .has-progress-script.is-editing .rm-row:has(.progress-check) > .rm-mark { display: none; }
 .has-progress-script:not(.is-editing) .progress-search-row .progress-check { display: block; }
 .has-progress-script .progress-search-row > .rm-mark { display: none; }
-.progress-result { justify-content: space-between; flex-wrap: wrap; }
 .progress-ge { margin-top: 2.5rem; }
 .progress-ge .tx-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2rem; }
 .progress-ge .rm-row { padding-inline: 0; border-top: 1px solid var(--line-2); }
-.progress-ge .rm-done { display: none; }
-.progress-other { margin-top: 2.5rem; }
 .progress-browse { display: inline-block; margin-top: 1.5rem; }
 .progress-page [id], #catalog, .filterbar { scroll-margin-top: calc(var(--site-header-h) + 1rem); }
 @media (max-width: 40rem) {
@@ -1947,12 +1735,6 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
   .progress-ge .tx-view { white-space: normal; max-width: 5rem; }
   .progress-page .tx-search__form .search-input { flex-basis: 100%; }
 }
-.progress-page .tx-label:has(> .progress-plan:only-of-type) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1rem; }
-.progress-page .tx-label:has(> .progress-plan:only-of-type) > .progress-course-link,
-.progress-page .tx-label:has(> .progress-plan:only-of-type) > .tx-meta { grid-column: 1; }
-.progress-plan:only-of-type { display: contents; }
-.progress-plan:only-of-type > span { grid-column: 1; }
-.progress-plan:only-of-type > form { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
 .progress-page.has-progress-script #progress-save:not([hidden]) { position: fixed; right: max(1.25rem, calc((100vw - 65rem) / 2)); bottom: 1.25rem; z-index: 25; box-shadow: var(--shadow-pop); }
 
 /* Both pages edit the same saved completed-course records. */
