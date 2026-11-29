@@ -85,17 +85,17 @@ public class PlanAvailability {
         if (!knownStudent) {
             return "No student account is available. Sign in again.";
         }
+        // closed course (ENGL 2 after ENGL 1B) cannot be fixed by planning or a section, so its reason comes first,
+        // also on course page of a course with no section yet
+        String conflict = exclusions.findConflict(courseId, completed, planned);
+        if (conflict != null) {
+            return conflict;
+        }
         if (!sessionTerms.containsKey(sessionId)) {
             return "No current or future session is available.";
         }
         String key = courseId + ":" + sessionId;
         if (!reasons.containsKey(key)) {
-            // closed course (ENGL 2 after ENGL 1B) cannot be fixed by planning, so its reason comes first
-            String conflict = exclusions.findConflict(courseId, completed, planned);
-            if (conflict != null) {
-                reasons.put(key, conflict);
-                return conflict;
-            }
             List<String> missing = new PrerequisiteCheck().findMissing(courseId, sessionTerms.get(sessionId),
                     groups, planned, placements);
             // same UD GE rule plan add checks, so + Plan is off whenever add would refuse

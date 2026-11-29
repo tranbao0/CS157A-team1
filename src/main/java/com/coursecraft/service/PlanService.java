@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CompletedDao;
@@ -219,15 +220,39 @@ public class PlanService {
 				current.addCourse(course);
 			}
 
+			// saved course a later Completed tick closed (ENGL 1B after passing ENGL 2) gets a warning in its term
+			CourseExclusions exclusions = new CourseExclusionDao().load(connection);
+			Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
+
 			// star belongs on graduation term from Profile, not just last planned term
 			Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 			for (PlanTerm term : terms) {
 				addWarnings(studentId, term, courses);
+				addClosedWarning(studentId, term, exclusions, passedIds);
 				if (gradTermId != null && gradTermId == term.getTermId()) {
 					term.markGradTerm();
 				}
 			}
 			return terms;
+		}
+	}
+
+	/*
+	   Warns about saved courses in term that a passed course closes, like ENGL 1B after ENGL 2 was marked Completed.
+	   Plan add refuses these, but a course saved earlier stays until student removes it.
+	 */
+	private void addClosedWarning(int studentId, PlanTerm term, CourseExclusions exclusions, Set<Integer> passedIds) {
+		List<String> sentences = new ArrayList<>();
+		for (PlannedCourse course : term.getCourses()) {
+			// planned list left empty, add rules keep two closing courses out of one plan
+			String conflict = exclusions.findConflict(course.getCourseId(), passedIds, List.of());
+			if (conflict != null) {
+				sentences.add(conflict + " Remove " + course.getCode() + " from your plan.");
+			}
+		}
+		if (!sentences.isEmpty()) {
+			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-closed", "closed",
+					"Not open to you", String.join(" ", sentences)));
 		}
 	}
 

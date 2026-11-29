@@ -690,7 +690,9 @@ a.chip.is-on:hover {
   border-left-color: var(--danger);
 }
 /* dependency warning keeps red stripe but drops fill, so it reads one step softer than petition */
-.plan-warn--depends {
+/* closed course (ENGL 1B after passing ENGL 2) blocks like depends, so it shares danger colors */
+.plan-warn--depends,
+.plan-warn--closed {
   color: var(--high-ink);
   background: var(--surface);
   border-color: var(--high-line);
@@ -736,7 +738,8 @@ a.chip.is-on:hover {
   background: var(--danger);
   border-color: var(--danger);
 }
-.plan-warn--depends .plan-warn__summary::before { border-color: var(--danger); }
+.plan-warn--depends .plan-warn__summary::before,
+.plan-warn--closed .plan-warn__summary::before { border-color: var(--danger); }
 /* part-time marker shows italic i like risk info glyph, since it informs and does not block */
 .plan-warn--part-time .plan-warn__summary::before {
   content: "i";

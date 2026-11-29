@@ -193,7 +193,25 @@
     results.appendChild(section);
   }
 
+  // plan-wide warnings, like a saved course that a Completed course now closes (ENGL 1B after ENGL 2)
+  function showWarnings(warnings) {
+    var section = markPreview(element('section', 'plan-preview-term'));
+    var title = element('h2', 'tx-section__title', 'Check your saved plan');
+    title.id = 'preview-warnings';
+    section.setAttribute('aria-labelledby', title.id);
+    section.appendChild(title);
+    for (var i = 0; i < warnings.length; i++) {
+      var box = element('div', 'plan-warn plan-warn--closed');
+      box.appendChild(element('p', 'plan-warn__text', warnings[i]));
+      section.appendChild(box);
+    }
+    results.appendChild(section);
+  }
+
   function showPreview(data) {
+    if (data.warnings && data.warnings.length > 0) {
+      showWarnings(data.warnings);
+    }
     for (var i = 0; i < data.terms.length; i++) {
       showTerm(data.terms[i]);
       for (var j = 0; j < data.terms[i].entries.length; j++) {

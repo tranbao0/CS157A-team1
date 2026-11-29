@@ -218,6 +218,18 @@ class PlanGeneratorTest {
 	}
 
 	@Test
+	void warnsAboutSavedCourseThatPassedCourseNowCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		GeneratedPlan plan = PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair);
+		assertEquals(List.of("ENGL 1B is not open to students who completed ENGL 2."
+				+ " Remove ENGL 1B from your plan for Spring 2027."), plan.getWarnings());
+	}
+
+	@Test
 	void leavesAreaEmptyWhenItsOnlyCourseBelongsToAnotherMajor() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(10, geCourse(10, "CS", "10", "1B", "3"));
 		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),

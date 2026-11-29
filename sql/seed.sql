@@ -235,7 +235,9 @@ VALUES
   (54, 84, 11, 23320, '01', 'In Person', 'LEC', 'Active'),
   (55, 85, 11, 23321, '01', 'In Person', 'LEC', 'Active'),
   (56, 86, 11, 23322, '01', 'In Person', 'LEC', 'Active'),
-  (57, 87, 11, 23323, '01', 'In Person', 'LEC', 'Active');
+  (57, 87, 11, 23323, '01', 'In Person', 'LEC', 'Active'),
+  -- ENGL 1B, so catalog shows ENGL 1B closed after ENGL 2 like it shows ENGL 2 closed after ENGL 1B
+  (58, 37, 11, 23324, '01', 'In Person', 'LEC', 'Active');
 
 -- open_seats = seat_capacity - enrolled_count. Waitlist only when full.
 INSERT INTO enrollment_snapshots
@@ -301,7 +303,8 @@ VALUES
   (54, '2026-09-28 08:00:00', 40,  0, 40,  0),
   (55, '2026-09-28 08:00:00', 40,  0, 40,  0),
   (56, '2026-09-28 08:00:00', 40,  0, 40,  0),
-  (57, '2026-09-28 08:00:00', 40,  0, 40,  0);
+  (57, '2026-09-28 08:00:00', 40,  0, 40,  0),
+  (58, '2026-09-28 08:00:00', 40,  0, 40,  0);
 
 INSERT INTO majors (major_id, code, name, department) VALUES
   (1,  'CS-BS',   'Computer Science, BS',     'Computer Science'),

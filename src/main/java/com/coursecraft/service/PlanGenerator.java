@@ -108,6 +108,14 @@ public class PlanGenerator {
 						Double.parseDouble(course.getUnits()), conflict));
 			}
 		}
+		// saved course a later Completed tick closed stays in plan, so preview warns to remove it
+		for (PlannedCourse row : saved) {
+			String conflict = exclusions.findConflict(row.getCourseId(), passedIds, List.of());
+			if (conflict != null) {
+				plan.getWarnings().add(conflict + " Remove " + row.getCode() + " from your plan for "
+						+ row.getTermLabel() + ".");
+			}
+		}
 		pending.sort(new RoadmapOrder());
 		int earliest = earliestPosition(pending);
 		Map<Integer, Double> savedUnits = new HashMap<>();
