@@ -198,6 +198,75 @@ class PlanGeneratorTest {
 	}
 
 	@Test
+	void requiredCourseTakesRoomFromLastCoreArea() {
+		assertEquals(List.of("7:10*", "9:11*", "9:1", "11:12*"), coreGeSchedule(true));
+	}
+
+	@Test
+	void replacesDisplacedGePickOnlyInLaterTerms() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "ENGL", "1A", "1A", "3"),
+				11, geCourse(11, "COMM", "41", "1B", "3"),
+				12, geCourse(12, "COMM", "42", "1B", "2"));
+		GeneratedPlan plan = PlanGenerator.mapCourses(List.of(required(1, 1)), sessions(),
+				savedLoads(16, 14, 17), List.of(group(1, 10)), Map.of(1, List.of("W-I")),
+				NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1A"), openArea("1B")));
+		assertEquals(List.of("7:10*", "9:1", "11:12*"), describe(plan));
+	}
+
+	@Test
+	void corePicksKeepTheirTermsWhenNoRequiredCourseWaits() {
+		assertEquals(List.of("7:10*", "9:12*", "9:11*"), coreGeSchedule(false));
+	}
+
+	private List<String> coreGeSchedule(boolean waiting) {
+		List<RoadmapCourse> courses = List.of();
+		if (waiting) {
+			courses = List.of(required(1, 1));
+		}
+		return describe(PlanGenerator.mapCourses(courses, sessions(), savedLoads(sessions(), 16, 13),
+				List.of(group(1, 10)), Map.of(1, List.of("W-I")), NO_UD_GE_RULE,
+				Map.of(10, geCourse(10, "ENGL", "1A", "1A", "3"),
+						11, geCourse(11, "COMM", "41", "1B", "3"),
+						12, geCourse(12, "COMM", "20", "1C", "3")),
+				Map.of(), List.of(openArea("1A"), openArea("1B"), openArea("1C"))));
+	}
+
+	@Test
+	void requiredCourseTakesRoomFromUpperDivisionPick() {
+		assertEquals(List.of("7:10*", "9:1", "11:12*"), upperDivisionGeSchedule(0, false));
+	}
+
+	@Test
+	void requiredCourseTakesRoomWhenTheUpperDivisionPickHasNoLaterTerm() {
+		assertEquals(List.of("7:10*", "9:1", "12:No room under 19 units by Fall 2027."),
+				upperDivisionGeSchedule(17, false));
+	}
+
+	@Test
+	void upperDivisionPickStaysWhenAPlacedCourseNeedsIt() {
+		assertEquals(List.of("7:10*", "9:12*", "11:2", "11:1"), upperDivisionGeSchedule(0, true));
+	}
+
+	private List<String> upperDivisionGeSchedule(int lastTermUnits, boolean dependent) {
+		List<RoadmapCourse> courses = new ArrayList<>();
+		List<PrerequisiteGroup> groups = List.of();
+		Map<Integer, List<String>> placements = Map.of();
+		if (dependent) {
+			courses.add(new RoadmapCourse(2, "ART", "2", "", "3", 1, "Major", false, null));
+			groups = List.of(group(2, 12));
+			placements = Map.of(2, List.of("W-I"));
+		}
+		courses.add(required(1, 1));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 12, "UD4"),
+				Map.of(1, 3.0, 10, 3.0, 12, 3.0, 20, 57.0), Set.of(20), Set.of(), Set.of("1A"), Set.of(1));
+		return describe(PlanGenerator.mapCourses(courses, sessions(), savedLoads(sessions(), 0, 14, lastTermUnits),
+				groups, placements, rule, Map.of(10, geCourse(10, "ENGL", "1A", "1A", "3"),
+						12, geCourse(12, "COMM", "174", "UD4", "3")),
+				Map.of(), List.of(openArea("1A"), openArea("UD4"))));
+	}
+
+	@Test
 	void picksUpperDivisionGeAfterCoreGeAndSixtyUnits() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(
 				10, geCourse(10, "CS", "10", "1A", "3"),

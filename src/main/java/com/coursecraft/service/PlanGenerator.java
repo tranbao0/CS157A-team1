@@ -113,7 +113,7 @@ public class PlanGenerator {
 			}
 		}
 		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
-		finishPlacement(plan, result, earliest, geAreas, sessions, groups, placements, udRule, catalog, risks,
+		finishPlacement(plan, result, earliest, saved.size(), geAreas, sessions, groups, placements, udRule, catalog, risks,
 				otherMajorCourseIds);
 		Comparator<ProposedEntry> displayOrder = new ProposedEntryOrder();
 		for (Map.Entry<Integer, List<ProposedEntry>> group : result.entries.entrySet()) {
@@ -131,7 +131,7 @@ public class PlanGenerator {
 		return plan;
 	}
 
-	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest,
+	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest, int savedCount,
 			List<RoadmapGeStatus> geAreas, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog,
 			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds) {
@@ -165,22 +165,36 @@ public class PlanGenerator {
 		for (List<TranscriptCourse> options : optionsByArea.values()) {
 			options.sort(order);
 		}
-		int previousSize;
-		do {
-			previousSize = result.planned.size();
-			pickOpenAreas(result, optionsByArea, covered, sessions, groups, placements, udRule);
+		TreeMap<String, PlannedCourse> picks = new TreeMap<>();
+		Map<String, Integer> firstPickTerm = new HashMap<>();
+		int maxRounds = Math.max(1, sessions.size() * optionsByArea.size());
+		for (int round = 0; ; round++) {
+			boolean picked = pickOpenAreas(result, optionsByArea, covered, picks, firstPickTerm,
+					sessions, groups, placements, udRule);
+			int previousWaiting = result.pending.size();
 			int waitingCount;
 			do {
 				waitingCount = result.pending.size();
 				for (RoadmapCourse course : new ArrayList<>(result.pending)) {
-					int index = findTerm(course, earliest, sessions, result.planned, groups, placements, udRule);
+					int index = findRequiredTerm(course, result, earliest, savedCount, picks, firstPickTerm,
+							sessions, groups, placements, udRule);
 					if (index < sessions.size()) {
 						placeRoadmapCourse(course, index, result.pending, sessions, result.planned, result.entries, false);
-						coverGeAreas(covered, catalog.get(course.getCourseId()));
 					}
 				}
 			} while (result.pending.size() < waitingCount);
-		} while (result.planned.size() > previousSize);
+
+			if (!picked && previousWaiting == result.pending.size()) {
+				break;
+			}
+			if (round >= maxRounds) {
+				throw new IllegalStateException("GE placement did not settle.");
+			}
+			covered.clear();
+			for (PlannedCourse row : result.planned) {
+				coverGeAreas(covered, catalog.get(row.getCourseId()));
+			}
+		}
 
 		for (RoadmapCourse course : result.pending) {
 			String reason = course.getCode() + " has no term available yet.";
@@ -208,26 +222,93 @@ public class PlanGenerator {
 		}
 	}
 
-	private static void pickOpenAreas(Placement result, Map<String, List<TranscriptCourse>> optionsByArea,
-			Set<String> covered, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
+	private static int findRequiredTerm(RoadmapCourse course, Placement result, int earliest, int savedCount,
+			TreeMap<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm, List<SessionInfo> sessions,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
+		int position = course.getSuggestedTerm();
+		if (position <= 0) {
+			return sessions.size();
+		}
+		double units = Double.parseDouble(course.getUnits());
+		for (int index = Math.max(0, position - earliest); index < sessions.size(); index++) {
+			SessionInfo term = sessions.get(index);
+			if (!missingPrerequisites(course.getCourseId(), term.getTermOrder(), groups, result.planned, placements,
+					udRule).isEmpty()) {
+				continue;
+			}
+			if (hasRoom(units, term, result.planned)
+					|| makeRoomForRequiredCourse(units, index, result, savedCount, picks, firstPickTerm, term,
+							groups, placements, udRule)) {
+				return index;
+			}
+		}
+		return sessions.size();
+	}
+
+	private static boolean makeRoomForRequiredCourse(double units, int index, Placement result, int savedCount,
+			TreeMap<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm, SessionInfo term,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
+		List<PlannedCourse> trial = new ArrayList<>(result.planned);
+		List<String> removed = new ArrayList<>();
+		for (Map.Entry<String, PlannedCourse> pick : picks.descendingMap().entrySet()) {
+			PlannedCourse row = pick.getValue();
+			if (row.getTermId() != term.getTermId()) {
+				continue;
+			}
+			trial.remove(row);
+			if (!prerequisitesMet(trial, savedCount, groups, placements, udRule)) {
+				trial.add(row);
+				continue;
+			}
+			removed.add(pick.getKey());
+			if (hasRoom(units, term, trial)) {
+				break;
+			}
+		}
+		if (!hasRoom(units, term, trial)) {
+			return false;
+		}
+		for (String area : removed) {
+			PlannedCourse row = picks.remove(area);
+			result.planned.remove(row);
+			List<ProposedEntry> entries = result.entries.get(index);
+			for (int i = 0; i < entries.size(); i++) {
+				if (entries.get(i).getCourseId() == row.getCourseId()) {
+					entries.remove(i);
+					break;
+				}
+			}
+			firstPickTerm.put(area, index + 1);
+		}
+		return true;
+	}
+
+	private static boolean pickOpenAreas(Placement result, Map<String, List<TranscriptCourse>> optionsByArea,
+			Set<String> covered, Map<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm,
+			List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
+		boolean picked = false;
 		for (Map.Entry<String, List<TranscriptCourse>> area : optionsByArea.entrySet()) {
 			if (covered.contains(area.getKey())) {
 				continue;
 			}
 			for (TranscriptCourse course : area.getValue()) {
-				int index = findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()), 0,
+				int index = findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()),
+						firstPickTerm.getOrDefault(area.getKey(), 0),
 						sessions, result.planned, groups, placements, udRule);
 				if (index < sessions.size()) {
 					PlannedCourse row = atSession(course.getCourseId(), course.getCode(), course.getTitle(),
 							course.getUnits(), sessions.get(index));
 					result.planned.add(row);
 					addProposal(result.entries, index, sessions, row, true);
+					picks.put(area.getKey(), row);
+					picked = true;
 					coverGeAreas(covered, course);
 					break;
 				}
 			}
 		}
+		return picked;
 	}
 
 	private static String finalUnplacedReason(int courseId, SessionInfo lastTerm, List<PrerequisiteGroup> groups,
@@ -510,7 +591,8 @@ public class PlanGenerator {
 			pending.sort(new RoadmapOrder());
 			planned = new ArrayList<>(saved);
 			placeRoadmap(pending, earliest, sessions, planned, groups, placements, udRule, entries, chosen);
-			valid = Collections.disjoint(pending, chosen) && prerequisitesMet(saved.size(), groups, placements, udRule);
+			valid = Collections.disjoint(pending, chosen)
+					&& prerequisitesMet(planned, saved.size(), groups, placements, udRule);
 			pending.removeAll(chosen);
 		}
 
@@ -521,19 +603,19 @@ public class PlanGenerator {
 		List<PlannedCourse> plannedCourses() {
 			return List.copyOf(planned);
 		}
+	}
 
-		private boolean prerequisitesMet(int first, List<PrerequisiteGroup> groups,
-				Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
-			for (int i = first; i < planned.size(); i++) {
-				PlannedCourse course = planned.get(i);
-				List<String> missing = missingPrerequisites(course.getCourseId(), course.getTermOrder(), groups, planned,
-						placements, udRule);
-				if (!missing.isEmpty()) {
-					return false;
-				}
+	private static boolean prerequisitesMet(List<PlannedCourse> planned, int first, List<PrerequisiteGroup> groups,
+			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
+		for (int i = first; i < planned.size(); i++) {
+			PlannedCourse course = planned.get(i);
+			List<String> missing = missingPrerequisites(course.getCourseId(), course.getTermOrder(), groups, planned,
+					placements, udRule);
+			if (!missing.isEmpty()) {
+				return false;
 			}
-			return true;
 		}
+		return true;
 	}
 
 	private static int riskOrder(String risk) {
