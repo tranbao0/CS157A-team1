@@ -81,6 +81,16 @@ public class RoadmapDao {
 		return roadmaps;
 	}
 
+	public boolean isComplete(Connection connection, int roadmapId) throws SQLException {
+		String sql = "SELECT 1 FROM roadmaps r WHERE r.roadmap_id = ? AND (" + COMPLETE_ROADMAP + ")";
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, roadmapId);
+			try (ResultSet rs = statement.executeQuery()) {
+				return rs.next();
+			}
+		}
+	}
+
 	// majors that have at least one roadmap, since a major without one cannot be saved on student
 	public List<Major> findMajorsWithRoadmap(Connection connection) throws SQLException {
 		String sql = "SELECT DISTINCT m.major_id, m.name FROM majors m JOIN roadmaps r ON r.major_id = m.major_id";

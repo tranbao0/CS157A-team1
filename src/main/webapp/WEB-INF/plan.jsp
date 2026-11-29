@@ -21,7 +21,7 @@
     <div class="progress-head"><h1>My plan</h1><a class="btn btn--primary" href="${context}/catalog.jsp">Plan a course</a></div>
     <p class="tx-group__note plan-intro">Your saved courses, grouped by the term you plan to take them.</p>
     <p class="tx-group__note">See the courses you still need on <a href="${context}/transcript#tx-audit-title">My transcript</a>.</p>
-    <form id="plan-generate" method="post" action="${context}/plan/generate" data-save-url="${context}/plan/generate/save" data-plan-url="${context}/plan" data-login-url="${context}/login">
+    <form id="plan-generate" method="post" action="${context}/plan/generate" data-save-url="${context}/plan/generate/save" data-plan-url="${context}/plan" data-login-url="${context}/login" data-profile-url="${context}/profile">
         <button class="btn btn--primary" type="submit">Generate plan</button>
     </form>
     <div id="plan-preview">

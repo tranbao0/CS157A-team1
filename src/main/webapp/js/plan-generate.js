@@ -1,6 +1,14 @@
 (function () {
   'use strict';
 
+  var emptyMessages = {
+    noMajor: ['Pick your major on ', ' to generate a plan.'],
+    partialRoadmap: ['CourseCraft does not have the full course list for your major yet. If you picked the wrong major, change it on ', '.'],
+    nothingLeft: ['Every course on your roadmap is passed or already in your plan.']
+  };
+  var defaultEmptyMessage = 'No courses to add yet.';
+  var profileLinkText = 'Profile';
+
   var form = document.getElementById('plan-generate');
   var status = document.getElementById('plan-preview-status');
   var results = document.getElementById('plan-terms');
@@ -193,6 +201,20 @@
     results.appendChild(section);
   }
 
+  function showEmptyReason(reason) {
+    if (!Object.hasOwn(emptyMessages, reason)) {
+      status.textContent = defaultEmptyMessage;
+      return;
+    }
+    var message = emptyMessages[reason];
+    status.textContent = message[0];
+    if (message.length > 1) {
+      var link = element('a', 'course-link', profileLinkText);
+      link.href = form.dataset.profileUrl;
+      status.append(link, message[1]);
+    }
+  }
+
   function showPreview(data) {
     for (var i = 0; i < data.terms.length; i++) {
       showTerm(data.terms[i]);
@@ -207,7 +229,7 @@
       showUnplaced(data.unplaced);
     }
     if (data.terms.length === 0 && data.unplaced.length === 0) {
-      status.textContent = 'No courses to add yet.';
+      showEmptyReason(data.emptyReason);
     }
     // Cancel shows for any preview, Save only when there is something to save
     actions.hidden = data.terms.length === 0 && data.unplaced.length === 0;
