@@ -30,6 +30,7 @@ import com.coursecraft.model.ProposedTerm;
 import com.coursecraft.model.RoadmapCourse;
 import com.coursecraft.model.RoadmapGeStatus;
 import com.coursecraft.model.SessionInfo;
+import com.coursecraft.model.StudentProfile;
 import com.coursecraft.model.TranscriptCourse;
 import com.coursecraft.model.UnplacedCourse;
 import com.coursecraft.util.Db;
@@ -60,10 +61,21 @@ public class PlanGenerator {
 				udRule, catalog, new BottleneckScoreDao().findNewestRisks(connection),
 				roadmap.findGeAreasForStudent(connection, studentId),
 				new GePickDao().findOtherMajorCourseIds(connection, studentId));
-		Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
+		StudentProfile profile = new StudentDao().findProfile(connection, studentId);
+		Integer gradTermId = profile.getGradTermId();
 		for (ProposedTerm term : plan.getTerms()) {
 			if (gradTermId != null && gradTermId == term.getTermId()) {
 				term.markGradTerm();
+			}
+		}
+		if (plan.getTerms().isEmpty() && plan.getUnplaced().isEmpty()) {
+			Integer roadmapId = profile.getRoadmapId();
+			if (roadmapId == null) {
+				plan.setEmptyReason("noMajor");
+			} else if (!roadmap.isComplete(connection, roadmapId)) {
+				plan.setEmptyReason("partialRoadmap");
+			} else {
+				plan.setEmptyReason("nothingLeft");
 			}
 		}
 		return plan;
