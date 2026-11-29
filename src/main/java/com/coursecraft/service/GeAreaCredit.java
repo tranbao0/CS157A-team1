@@ -10,13 +10,13 @@ import java.util.Set;
 import com.coursecraft.model.GeSequence;
 
 /*
- * Counts how many courses a set of courses gives each GE area, the one rule GE audit,
- * UpperDivisionGeRule and PlanGenerator share:
- * - course counts once for its ge_area_code,
- * - 4-unit 5A or 5B course also counts for 5C (lab built in),
- * - GE sequence counts once for each of its areas, only when every course in it is in the set.
- * Area is met when its count reaches courses_needed (Area 4 needs 2). Placements are checked by callers.
- * Sequences given here already fit student's major, GeRuleDao leaves out the rest.
+   Counts how many courses a set of courses gives each GE area, the one rule GE audit,
+   UpperDivisionGeRule and PlanGenerator share:
+   - course counts once for its ge_area_code,
+   - 4-unit 5A or 5B course also counts for 5C (lab built in),
+   - GE sequence counts once for each of its areas, only when every course in it is in the set.
+   Area is met when its count reaches courses_needed (Area 4 needs 2). Placements are checked by callers.
+   Sequences given here already fit student's major, GeRuleDao leaves out the rest.
  */
 public class GeAreaCredit {
 
@@ -87,6 +87,19 @@ public class GeAreaCredit {
 			}
 		}
 		return counts;
+	}
+
+	// tells if course gives area credit: its own area, 5C as 4-unit lab course, or as part of sequence for area
+	public boolean givesCredit(int courseId, String area) {
+		if (area.equals(courseAreas.get(courseId)) || ("5C".equals(area) && isLabCourse(courseId))) {
+			return true;
+		}
+		for (GeSequence sequence : sequences) {
+			if (sequence.getAreas().contains(area) && sequence.getCourseIds().contains(courseId)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// courses still needed for area after counts, 0 when met

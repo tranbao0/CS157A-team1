@@ -18,8 +18,8 @@ import com.coursecraft.service.GeAreaCredit;
 import com.coursecraft.service.UpperDivisionGeRule;
 
 /*
- * Reads GE rules for one student: GeAreaCredit (course areas and units, courses needed per area,
- * GE sequences for student's major), and what UpperDivisionGeRule adds on top (passed courses, placements, core areas).
+   Reads GE rules for one student: GeAreaCredit (course areas and units, courses needed per area,
+   GE sequences for student's major), and what UpperDivisionGeRule adds on top (passed courses, placements, core areas).
  */
 public class GeRuleDao {
 
@@ -80,8 +80,8 @@ public class GeRuleDao {
 	}
 
 	/*
-	 * GE sequences whose majors include major of student's roadmap, one row per sequence course and area.
-	 * Student with no roadmap gets none.
+	   GE sequences whose majors include major of student's roadmap, one row per sequence course and area.
+	   Student with no roadmap gets none.
 	 */
 	public List<GeSequence> findSequencesForStudent(Connection connection, int studentId) throws SQLException {
 		String sql = "SELECT gs.sequence_id, gs.name, gsc.course_id, gsa.ge_area_code "
@@ -123,8 +123,8 @@ public class GeRuleDao {
 	}
 
 	/*
-	 * Lower division GE areas student's roadmap requires, so major that skips an area (SE skips 1B) does not need it.
-	 * Student with no roadmap, or roadmap with no lower division areas listed, needs every lower division area.
+	   Lower division GE areas student's roadmap requires, so major that skips an area (SE skips 1B) does not need it.
+	   Student with no roadmap, or roadmap with no lower division areas listed, needs every lower division area.
 	 */
 	private Set<String> findCoreAreas(Connection connection, int studentId) throws SQLException {
 		String roadmapSql = "SELECT rga.ge_area_code FROM requires_ge_area rga "

@@ -502,7 +502,10 @@ INSERT INTO students (student_id, email, password_hash, roadmap_id, expected_gra
   -- demo freshmen have full 4-year plans (Fall 2026 to Spring 2030), see plan_entries
   (13, 'cs.roadmap@example.com',     '$2a$10$/9nStATbvuVAWddGy9tF8uoCs/6amPY47XAD8so8nDZ5W93SSCpH6', 2,    16, 85, DEFAULT),
   (14, 'se.roadmap@example.com',     '$2a$10$wozJrwLJBU2rTPU78RZtj.u2lW84oVgLwZa/yIjRymO0AngkSImMa', 4,    16, 90, DEFAULT),
-  (15, 'admin@example.com',          '$2a$10$v9fa5N.4o/f6sruvICbqGe6BYof/nOFfv7I7a8/lfgAM8AEbCK48i', NULL, NULL, NULL, 1);
+  (15, 'admin@example.com',          '$2a$10$v9fa5N.4o/f6sruvICbqGe6BYof/nOFfv7I7a8/lfgAM8AEbCK48i', NULL, NULL, NULL, 1),
+  -- CS junior with all core GE done and 61 units passed, so UD GE courses can be planned right away.
+  -- Taylor (52 units, core GE not done) still shows the UD GE refusal.
+  (16, 'ud.ready@example.com',       '$2a$10$5dkY2rO/g6YT4frVhysuFOBbZxt8q1PumerbP6hZPxoC2BOQF5Xva', 2,    12, NULL, DEFAULT);
 
 -- Demo freshmen got placement from high school record. Sam placed low and took MATH 19 first.
 -- Other sample students have no placement on file yet.
@@ -694,7 +697,13 @@ INSERT INTO completed (student_id, course_id, taken_and_passed) VALUES
   -- Avery
   (11, 22, 1),
   -- Quinn
-  (12, 25, 1), (12, 15, 1);
+  (12, 25, 1), (12, 15, 1),
+  -- UD-ready junior: core GE 1A ENGL 1A, 1B PHIL 57, 1C COMM 20, 2 MATH 30, 3A MUSC 10A, 3B PHIL 10,
+  -- 4 HIST 15 + POLS 15, 5A/5C PHYS 50, 5B BIOL 10, 6 AAS 1, with MATH 31 (38 units),
+  -- plus CS 46A, 46B, 47, 146, 151, MATH 42 and MATH 32 (23 units) = 61 units
+  (16, 22, 1), (16, 24, 1), (16, 23, 1), (16, 15, 1), (16, 16, 1), (16, 31, 1), (16, 32, 1),
+  (16, 26, 1), (16, 59, 1), (16, 20, 1), (16, 25, 1), (16, 27, 1),
+  (16, 1, 1), (16, 2, 1), (16, 19, 1), (16, 3, 1), (16, 6, 1), (16, 8, 1), (16, 17, 1);
 
 -- Session 10 = Winter 2027, 11 = Spring 2027, 12 = Fall 2027,
 -- 13 = Spring 2028, 14 = Summer 2027 S1.
