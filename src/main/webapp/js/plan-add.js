@@ -86,6 +86,7 @@
   });
   var refreshVersion = 0;
   function refreshAvailability() {
+    if (document.querySelector('#catalog-results[aria-busy="true"]')) { return; }
     var version = ++refreshVersion;
     var activeId = null;
     var active = document.activeElement.closest('[data-plan-action]');
@@ -128,6 +129,9 @@
         });
       });
   }
+  document.addEventListener('catalog-swapped', function () {
+    refreshVersion++;
+  });
   document.addEventListener('plan-changed', refreshAvailability);
   window.addEventListener('pageshow', function (event) {
     if (event.persisted) { refreshAvailability(); }

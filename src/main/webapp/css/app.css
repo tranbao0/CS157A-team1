@@ -338,7 +338,7 @@ a:hover { color: var(--sjsu-dark); }
 }
 
 /*
-  Soft blue disc and two rings from landing art, top right behind search and plan card, reaching up under glass header.
+  Soft blue disc and two rings from landing art, top right behind the plan card, reaching up under glass header.
   Rings stay right of table column, and fade out downward so they never run behind table rows.
   Box ends at right edge of page, so disc never adds sideways scroll.
 */
@@ -404,12 +404,27 @@ a:hover { color: var(--sjsu-dark); }
   color: var(--ink-3);
 }
 
-/* search form, top of right column (section 9) */
 .search-form {
   display: flex;
   gap: .625rem;
 }
 .search-form .search-input { flex: 1 1 auto; min-width: 0; width: auto; }
+.filterbar .search-form { flex: 1 1 max-content; max-width: 100%; }
+.filterbar .search-input { width: 16rem; }
+
+@media (max-width: 40rem) {
+  .filterbar .search-form { flex-basis: 100%; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalog-wrap.catalog-waiting { opacity: .65; transition: opacity var(--fast) var(--ease-out); }
+  .catalog-wrap.catalog-swapping { animation: catalog-fade calc(var(--fast) * 1.2) var(--ease-out); }
+}
+
+@keyframes catalog-fade {
+  from { opacity: .65; }
+  to { opacity: 1; }
+}
 
 .search-input {
   width: 18.75rem;
@@ -429,7 +444,9 @@ a:hover { color: var(--sjsu-dark); }
 .search-input:focus { border-color: var(--sjsu); }
 
 .filterbar {
+  width: calc(100% - var(--rail) - var(--layout-gap));
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: .5rem;
   margin-top: 1.25rem;
@@ -611,8 +628,7 @@ a.chip.is-on:hover {
 /*
   Plan card keeps terms in own scroll box, so long plan never pushes sticky rail past screen bottom.
   Rail gets 752px on 800px tall screen once header slides away (800 minus 2 x 24 stick gap).
-  Other parts take 458px: search 44, two gaps 32, plan card without list 200, upload card 182.
-  List keeps 294px, so 17rem (272px) fits with 22px to spare.
+  The list keeps up to 17rem for planned courses.
   Header stays 242px tall at page top, so rail has only 510px there and stack runs past it until header slides away.
 */
 .plan-terms {
@@ -1042,10 +1058,10 @@ body:has(> .get-started[open]) { overflow: hidden; }
 
 @media (max-width: 75rem) {
   .layout { grid-template-columns: minmax(0, 1fr); }
-  /* rail box drops out, so search can sit above table while cards stay below it */
+  .filterbar { width: 100%; }
+  /* rail cards sit below the table */
   .rail,
   .rail__stack { display: contents; }
-  .search-form { order: -1; max-width: 30rem; }
   .rail__cards { flex-direction: row; flex-wrap: wrap; }
   .rail__cards > * { flex: 1 1 18rem; }
 }
@@ -1081,7 +1097,6 @@ body:has(> .get-started[open]) { overflow: hidden; }
   :root { --gutter: 1.25rem; }
   .catalog { min-width: 44rem; }
   .col-instructor, .catalog td.col-instructor { display: none; }
-  .search-form { max-width: none; }
 }
 
 /* 40rem matches landing nav breakpoint (640px) */
@@ -1093,7 +1108,7 @@ body:has(> .get-started[open]) { overflow: hidden; }
   .topbar__actions { gap: .5rem; }
   .topbar__nav { gap: 1.5rem; font-size: .9375rem; }
   .topbar .btn { min-height: 2.75rem; padding: 0 .75rem; font-size: .875rem; white-space: nowrap; }
-  /* rings would cross stacked title and search here, keep only soft disc */
+  /* The soft disc sits behind the stacked catalog layout. */
   .pagehead::before { background: radial-gradient(circle at var(--disc-at), var(--art-disc) 0, var(--art-disc-2) 10rem, transparent 17rem); }
   /* phones: card back at top, keyboard would cover centered card. Card's auto bottom margin still pushes footer to screen bottom */
   body:has(> .narrow) > .site-footer { min-height: auto; }
@@ -1399,7 +1414,7 @@ html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
 }
 
 
-/* 17. Catalog right column: search and cards stick under site header while table scrolls (WEB-INF/jspf/rail-art.jspf) */
+/* 17. Catalog right column: cards stick under site header while table scrolls (WEB-INF/jspf/rail-art.jspf) */
 /* narrow screens put rail under table, there page head disc (section 5) takes over and rail scrolls normally */
 .rail-art { display: none; }
 
@@ -1411,8 +1426,8 @@ html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
   .layout { overflow-x: clip; }
 
   /*
-    Rail always fills whole screen and centers its stack in it, so search and cards sit mid screen.
-    safe center falls back to top on short screens, so search never runs off top edge.
+    Rail always fills whole screen and centers its stack in it, so cards sit mid screen.
+    safe center falls back to top on short screens, so cards never run off top edge.
   */
   .rail {
     position: sticky;
@@ -1439,9 +1454,9 @@ html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
   body:has(> .site-header.is-hidden) .rail__stack { transform: none; }
 
   /*
-    Art rides inside stack, so disc stays round search and plan card.
+    Art rides inside stack, so disc stays round the plan card.
     Box covers layout gap, rail and right gutter (404 x 400 art at 1rem = 16px), starts 8rem above stack
-    so rings show above search, and ends inside plan card, so it never adds scroll at page end.
+    so rings show above the card, and ends inside plan card, so it never adds scroll at page end.
     Rail is its own stacking layer, -1 keeps art behind cards.
   */
   .rail-art {
@@ -1456,7 +1471,7 @@ html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
     pointer-events: none;
   }
   /*
-    Stars and dots sit above search, where glass header covers them while it shows and blur turns them into smudges.
+    Stars and dots sit above the card, where glass header covers them while it shows and blur turns them into smudges.
     They fade in once header slides away, in step with stack glide.
   */
   .rail-art .art-sparks,
