@@ -7,10 +7,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.RoadmapDao;
+import com.coursecraft.dao.SessionDao;
 import com.coursecraft.dao.StudentDao;
 import com.coursecraft.model.GeneratedPlan;
 import com.coursecraft.model.PlannedCourse;
@@ -30,6 +33,7 @@ import com.coursecraft.model.ProposedEntry;
 import com.coursecraft.model.ProposedTerm;
 import com.coursecraft.model.RoadmapCourse;
 import com.coursecraft.model.RoadmapGeStatus;
+import com.coursecraft.model.SessionInfo;
 import com.coursecraft.model.TranscriptCourse;
 import com.coursecraft.model.UnplacedCourse;
 import com.coursecraft.util.Db;
@@ -53,6 +57,43 @@ class PlanGeneratorPrerequisitesTest {
 			}
 		}
 		assertEquals(List.of(), failures, String.join("\n", failures));
+	}
+
+	@Test
+	void requiredCourseKeepsFallTermWithExtraSavedCourses() throws SQLException {
+		try (Connection connection = Db.getConnection()) {
+			connection.setAutoCommit(false);
+			try {
+				PlanEntryDao entries = new PlanEntryDao();
+				entries.addGenerated(connection, 1, 39, 15, false);
+				entries.addGenerated(connection, 1, 40, 15, false);
+				assertPhil134InFall2028(connection);
+				// Add MATH 142 to fill Fall 2028.
+				try (PreparedStatement statement = connection.prepareStatement(
+						"INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, requirement_type) "
+								+ "VALUES (2, 36, 6, 'Support')")) {
+					statement.executeUpdate();
+				}
+				List<String> failures = new ArrayList<>();
+				checkProposals(connection, 1, failures);
+				assertEquals(List.of(), failures, String.join("\n", failures));
+				assertPhil134InFall2028(connection);
+			} finally {
+				connection.rollback();
+			}
+		}
+	}
+
+	private void assertPhil134InFall2028(Connection connection) throws SQLException {
+		List<String> terms = new ArrayList<>();
+		for (ProposedTerm term : new PlanGenerator().preview(connection, 1).getTerms()) {
+			for (ProposedEntry entry : term.getEntries()) {
+				if ("PHIL 134".equals(entry.getCode()) && !entry.isSuggested()) {
+					terms.add(term.getLabel());
+				}
+			}
+		}
+		assertEquals(List.of("Fall 2028"), terms);
 	}
 
 	private void checkProposals(Connection connection, int studentId, List<String> failures) throws SQLException {
@@ -91,6 +132,99 @@ class PlanGeneratorPrerequisitesTest {
 						+ ": " + String.join("; ", missing));
 			}
 		}
+		checkRequiredPriority(connection, studentId, planned, firstProposal, suggestedIds, groups, placements,
+				udRule, failures);
+	}
+
+	private void checkRequiredPriority(Connection connection, int studentId, List<PlannedCourse> planned,
+			int firstProposal, Set<Integer> suggestedIds, List<PrerequisiteGroup> groups,
+			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, List<String> failures)
+			throws SQLException {
+		List<RoadmapCourse> waiting = new ArrayList<>();
+		int earliest = Integer.MAX_VALUE;
+		RoadmapDao roadmap = new RoadmapDao();
+		for (RoadmapCourse course : roadmap.findCoursesForStudent(connection, studentId)) {
+			if (!"Elective".equals(course.getRequirementType()) && !course.isPassed()
+					&& course.getPlannedTermLabel() == null && course.getSuggestedTerm() > 0) {
+				waiting.add(course);
+				earliest = Math.min(earliest, course.getSuggestedTerm());
+			}
+		}
+		Set<String> openAreas = new HashSet<>();
+		for (RoadmapGeStatus area : roadmap.findGeAreasForStudent(connection, studentId)) {
+			if (!area.isFulfilled()) {
+				openAreas.add(area.getCode());
+			}
+		}
+		Map<Integer, String> geAreas = new TreeMap<>();
+		for (TranscriptCourse course : new CourseDao().findForTranscript(connection, studentId)) {
+			if (suggestedIds.contains(course.getCourseId()) && openAreas.contains(course.getGeAreaCode())) {
+				geAreas.put(course.getCourseId(), course.getGeAreaCode());
+			}
+		}
+		List<SessionInfo> terms = new SessionDao().findUnstartedRegularTerms(connection);
+		List<PlannedCourse> proposals = planned.subList(firstProposal, planned.size());
+		for (RoadmapCourse course : waiting) {
+			int actualOrder = Integer.MAX_VALUE;
+			for (PlannedCourse proposal : proposals) {
+				if (proposal.getCourseId() == course.getCourseId()) {
+					actualOrder = proposal.getTermOrder();
+				}
+			}
+			for (int i = course.getSuggestedTerm() - earliest; i < terms.size(); i++) {
+				SessionInfo term = terms.get(i);
+				if (term.getTermOrder() >= actualOrder) {
+					break;
+				}
+				if (!rulesMet(course.getCourseId(), term.getTermOrder(), planned, groups, placements, udRule)) {
+					continue;
+				}
+				double load = Double.parseDouble(course.getUnits());
+				Map<String, PlannedCourse> picks = new TreeMap<>(Collections.reverseOrder());
+				for (PlannedCourse row : planned) {
+					if (row.getTermId() == term.getTermId()) {
+						load += row.getUnits();
+						String area = geAreas.get(row.getCourseId());
+						if (area != null && proposals.contains(row)) {
+							picks.put(area, row);
+						}
+					}
+				}
+				List<PlannedCourse> trial = new ArrayList<>(planned);
+				List<String> removed = new ArrayList<>();
+				for (PlannedCourse pick : picks.values()) {
+					if (load <= UnitRules.NORMAL_LIMIT) {
+						break;
+					}
+					trial.remove(pick);
+					boolean legal = true;
+					for (PlannedCourse proposal : proposals) {
+						if (trial.contains(proposal) && !rulesMet(proposal.getCourseId(), proposal.getTermOrder(),
+								trial, groups, placements, udRule)) {
+							legal = false;
+							break;
+						}
+					}
+					if (legal) {
+						load -= pick.getUnits();
+						removed.add(pick.getCode());
+					} else {
+						trial.add(pick);
+					}
+				}
+				if (!removed.isEmpty() && load <= UnitRules.NORMAL_LIMIT) {
+					failures.add("Student " + studentId + ", " + course.getCode() + " can take room from "
+							+ removed + " in " + term.getTermLabel());
+				}
+			}
+		}
+	}
+
+	private boolean rulesMet(int courseId, int order, List<PlannedCourse> planned, List<PrerequisiteGroup> groups,
+			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
+		return new PrerequisiteCheck().findMissing(courseId, order, groups, planned, placements).isEmpty()
+				&& udRule.findMissing(courseId, order, planned, 0).isEmpty();
+
 	}
 
 	private Set<Integer> otherMajorCourseIds(Connection connection, int studentId) throws SQLException {

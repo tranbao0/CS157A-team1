@@ -109,6 +109,8 @@ public class PlanGenerateServlet extends HttpServlet {
 		}
 		json.append("], \"warnings\": ");
 		appendWarnings(json, plan.getWarnings());
+		json.append(", \"emptyReason\": ");
+		json.append(jsonText(plan.getEmptyReason()));
 		json.append("}");
 		return json.toString();
 	}

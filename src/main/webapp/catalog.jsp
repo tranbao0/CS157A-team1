@@ -426,7 +426,7 @@
 		try {
 			StudentProfile startProfile = profileService.load(studentId);
 			request.setAttribute("profile", startProfile);
-			request.setAttribute("roadmaps", profileService.listRoadmaps());
+			request.setAttribute("roadmaps", profileService.listRoadmaps(startProfile.getRoadmapId()));
 			request.setAttribute("terms", profileService.listTerms(startProfile.getGradTermId()));
 			request.setAttribute("categories", profileService.listCategories());
 			// every list loaded, so dialog shows now and flag is used up
