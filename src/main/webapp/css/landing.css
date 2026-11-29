@@ -188,8 +188,15 @@
   .pov__laptop zooms into screen, then .pov__camera (inside screen) follows dot all way up road.
   Sizes inside SVG are user units (px), they scale with viewBox, not with page text.
 */
+@property --pov-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
 .pov {
   --pov-loop: 12s;
+  animation: pov-walk var(--pov-loop) infinite;
   /* art colors only used inside illustration */
   --pov-road:        var(--art-road);
   --pov-ring:        var(--art-ring);
@@ -301,7 +308,8 @@
   stroke: var(--pov-road);
   stroke-width: 5;
   stroke-linecap: round;
-  stroke-dasharray: 9 12;
+  stroke-dasharray: .00216 .00287;
+  stroke-dashoffset: calc(0 - var(--pov-progress));
 }
 .pov__todo circle { fill: var(--surface); stroke: var(--pov-road); stroke-width: 3; }
 .pov__labels { font-size: 15px; font-weight: 700; fill: var(--ink-3); }
@@ -312,7 +320,7 @@
   stroke: #fff;
   stroke-width: 60;
   stroke-dasharray: 1 2;
-  animation: pov-sweep var(--pov-loop) infinite;
+  stroke-dashoffset: calc(1 - var(--pov-progress));
 }
 .pov__trail-edge,
 .pov__trail { fill: none; stroke-linecap: round; stroke-linejoin: round; }
@@ -344,7 +352,7 @@
 .pov__you { opacity: 0; animation: pov-you var(--pov-loop) linear infinite; }
 .pov__you-move {
   offset-path: url(#pov-road);
-  animation: pov-walk var(--pov-loop) infinite;
+  offset-distance: calc(100% * var(--pov-progress));
 }
 /* halo is 48 wide at full size, starts at 15 / 48 scale so it begins hidden under dot */
 .pov__you-halo {
@@ -461,7 +469,7 @@
    55.5 light burst, 55.5-61.5 camera punches in, 61.5-93 hold, 93-99 fade */
 /*
   landing-loop.js adds .is-paused while no hero (real or loop copy) is on screen.
-  Art keeps its current frame behind features and costs no main-thread work, then plays on from same frame.
+  Art holds its current frame behind features, then plays on from the same frame.
   Two classes beat every single-class animation shorthand above, which would reset play state to running.
 */
 .pov.is-paused,
@@ -506,26 +514,16 @@
 
 /* stops at 10.3, 20.6, 30.8, 42.1 percent of road, squiggle starts 50.5, last stretch starts 86.4 */
 @keyframes pov-walk {
-  0%, 25%      { offset-distance: 0%;     animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  30.5%, 31.8% { offset-distance: 10.27%; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  36.3%, 37.2% { offset-distance: 20.55%; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  40.8%, 41.4% { offset-distance: 30.8%;  animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
-  44.2%        { offset-distance: 42.08%; animation-timing-function: linear; }
-  46%          { offset-distance: 50.45%; animation-timing-function: linear; }
-  55.5%, 100%  { offset-distance: 100%; }
+  0%, 25%      { --pov-progress: 0;     animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  30.5%, 31.8% { --pov-progress: 0.1027; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  36.3%, 37.2% { --pov-progress: 0.2055; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  40.8%, 41.4% { --pov-progress: 0.308;  animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
+  44.2%        { --pov-progress: 0.4208; animation-timing-function: linear; }
+  46%          { --pov-progress: 0.5045; animation-timing-function: linear; }
+  55.5%, 100%  { --pov-progress: 1; }
 }
 
-@keyframes pov-sweep {
-  0%, 25%      { stroke-dashoffset: 1;     animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  30.5%, 31.8% { stroke-dashoffset: .8973; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  36.3%, 37.2% { stroke-dashoffset: .7945; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  40.8%, 41.4% { stroke-dashoffset: .692;  animation-timing-function: cubic-bezier(.5, 0, 1, 1); }
-  44.2%        { stroke-dashoffset: .5792; animation-timing-function: linear; }
-  46%          { stroke-dashoffset: .4955; animation-timing-function: linear; }
-  55.5%, 100%  { stroke-dashoffset: 0; }
-}
-
-/* camera follows dot with same stops and easing as walk, pulls back while dot keeps running, then punches in */
+/* Camera follows the course stops, pulls back as the dot runs, then closes in on the diploma. */
 @keyframes pov-camera {
   0%, 25%      { transform: translate(400px, 300px) scale(1) translate(-400px, -300px); animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
   30.5%, 31.8% { transform: translate(400px, 300px) scale(1) translate(-400px, -300px); animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
