@@ -17,10 +17,10 @@ import com.coursecraft.util.Db;
 // profile rules live here, ProfileServlet only reads form and picks page
 public class ProfileService {
 
-	// lists every major and catalog year for major dropdown
-	public List<Roadmap> listRoadmaps() throws SQLException {
+	// lists complete roadmaps for major dropdown, plus student's saved roadmap
+	public List<Roadmap> listRoadmaps(Integer savedRoadmapId) throws SQLException {
 		try (Connection connection = Db.getConnection()) {
-			return new RoadmapDao().findAll(connection);
+			return new RoadmapDao().findForProfile(connection, savedRoadmapId);
 		}
 	}
 
@@ -45,14 +45,14 @@ public class ProfileService {
 	}
 
 	/*
-	 * Checks submitted form against what dropdowns offer, gives first problem as message or null when fine.
-	 * Browser only sends listed values, so these catch hand-made requests and stale pages.
-	 * savedTermId is grad term already on file, it stays allowed even after it is over.
+	 Checks submitted form against what dropdowns offer, gives first problem as message or null when fine.
+	 Browser only sends listed values, so these catch hand-made requests and stale pages.
+	 Saved grad term and roadmap stay allowed for this student, even when term is over or roadmap is incomplete.
 	 */
-	public String check(StudentProfile profile, Integer savedTermId) throws SQLException {
+	public String check(StudentProfile profile, Integer savedTermId, Integer savedRoadmapId) throws SQLException {
 		if (profile.getRoadmapId() != null) {
 			boolean found = false;
-			for (Roadmap roadmap : listRoadmaps()) {
+			for (Roadmap roadmap : listRoadmaps(savedRoadmapId)) {
 				if (roadmap.getRoadmapId() == profile.getRoadmapId()) {
 					found = true;
 				}

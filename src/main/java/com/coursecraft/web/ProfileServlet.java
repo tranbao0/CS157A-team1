@@ -91,7 +91,7 @@ public class ProfileServlet extends HttpServlet {
 		try {
 			current = service.load(studentId);
 			if (error == null) {
-				error = service.check(submitted, current.getGradTermId());
+				error = service.check(submitted, current.getGradTermId(), current.getRoadmapId());
 			}
 			if (error == null) {
 				service.save(studentId, submitted);
@@ -120,15 +120,15 @@ public class ProfileServlet extends HttpServlet {
 	}
 
 	/*
-	 * Loads dropdown lists and forwards to form.
-	 * shown fills fields, saved is what is on file (its grad term stays in term list even when over).
-	 * ppaText keeps typed PPA text after error, since text that is not number cannot live in Integer.
+	 Loads dropdown lists and forwards to form.
+	 shown fills fields, saved keeps student's grad term and roadmap available in dropdowns.
+	 ppaText keeps typed PPA text after error, since text that is not number cannot live in Integer.
 	 */
 	private void showForm(HttpServletRequest request, HttpServletResponse response, StudentProfile shown,
 			StudentProfile saved, String ppaText, String error) throws ServletException, IOException {
 		ProfileService service = new ProfileService();
 		try {
-			request.setAttribute("roadmaps", service.listRoadmaps());
+			request.setAttribute("roadmaps", service.listRoadmaps(saved.getRoadmapId()));
 			request.setAttribute("terms", service.listTerms(saved.getGradTermId()));
 			request.setAttribute("categories", service.listCategories());
 		} catch (SQLException e) {
