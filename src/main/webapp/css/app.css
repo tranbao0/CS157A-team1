@@ -867,7 +867,6 @@ a.chip.is-on:hover {
 /*
   Card sits in middle of screen: body turns into column, card takes auto margins,
   and footer as tall as top bar keeps it centered on whole screen, not just space under header.
-  Road art is centered on screen too, so card always lands in middle of its rings.
 */
 body:has(> .narrow) {
   display: flex;
@@ -1163,22 +1162,85 @@ body:has(> .get-started[open]) { overflow: hidden; }
 
 /* landing.css holds sections 13 and 14 (landing page and its background animation), only index.jsp loads it */
 
-/* 15. Road art behind sign-in, sign-up and plan pages (WEB-INF/jspf/road.jspf) */
+/* 15. Road art behind sign-in, sign-up, profile and error pages */
 /*
   Same road as landing animation, as wave with check on each crest and two loops in troughs.
   Dot hops in from bottom left past CS 46A, round first loop, past CS 46B and CS 146, then runs
   behind see-through card and settles on CS 157A (this class) while gold trail fills in behind it.
   Road ahead dips round second loop in lower right and climbs to gold star. Plays once per page load, only pulse and star keep moving.
 */
+@property --road-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 1;
+}
+
+.road-frame {
+  position: fixed;
+  inset: var(--road-top, var(--topbar-total-h)) 0 var(--road-bottom, var(--topbar-total-h));
+  z-index: -1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
 .road {
   --road-play: 3.6s;
   --road-delay: .3s;
-  position: fixed;
-  inset: 0;
-  z-index: -1;
   width: 100%;
-  height: 100%;
-  pointer-events: none;
+  height: max(0px, calc(100dvh - 10.5rem));
+  flex: none;
+  animation: road-walk var(--road-play) var(--road-delay) both;
+}
+html.road-held .road { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .road { animation: none; }
+}
+
+/* Give the fit time to run before showing the fallback. */
+html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
+  animation: road-frame-fallback 1s step-end;
+}
+@keyframes road-frame-fallback {
+  from { visibility: hidden; }
+}
+.road-frame.is-fitted .road {
+  position: absolute;
+  inset: calc(-1 * var(--road-top)) auto auto 0;
+  margin: 0;
+  overflow: visible;
+  transform-origin: top left;
+}
+.road-frame--no-details .road__labels,
+.road-frame--no-details .road__done > *,
+.road-frame--no-stops .road__todo,
+.road-frame--no-stops .road__you-move { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.road-held) .road-frame.is-fitted { animation: road-frame-in .16s ease-out; }
+  @keyframes road-frame-in {
+    from { opacity: 0; }
+  }
+}
+
+@media (max-width: 64rem) {
+  .road-frame:not(.is-fitted) { align-items: end; }
+  .road-frame:not(.is-fitted) .road { height: calc(100vw * 900 / 1440); }
+}
+@media (min-width: 40.001rem) and (max-width: 64rem) and (min-aspect-ratio: 2 / 3) and (max-aspect-ratio: 1 / 1) {
+  .road-frame:not(.is-fitted) .road {
+    width: 60vw;
+    height: calc(60vw * 900 / 1440);
+    margin: 0 auto -9vw;
+  }
+  .road-frame:not(.is-fitted, .road-frame--measuring) .road__labels { font-size: 28px; }
+  .road-frame:not(.is-fitted, .road-frame--measuring) .road__labels .road__now { font-size: 30px; }
+}
+@media (max-width: 40rem) {
+  .road .road__labels { font-size: 30px; }
+  .road .road__labels .road__now { font-size: 32px; }
+  .road-frame:is(.is-fitted, .road-frame--measuring) .road__labels { font-size: 36px; }
+  .road-frame:is(.is-fitted, .road-frame--measuring) .road__labels .road__now { font-size: 38px; }
 }
 
 /* gradient stops in road.jspf defs, token colors live here, one-off gold tints stay in markup */
@@ -1203,15 +1265,13 @@ body:has(> .get-started[open]) { overflow: hidden; }
 /* this class, where dot stops, so it reads a bit stronger */
 .road__labels .road__now { font-size: 16px; fill: var(--sjsu); }
 
-/* visible dash runs from path start to (1 - offset), base state is finished trail for reduced motion */
 .road__trail-edge,
 .road__trail {
   fill: none;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1 2;
-  stroke-dashoffset: 0;
-  animation: road-sweep var(--road-play) var(--road-delay) both;
+  stroke-dashoffset: calc(1 - var(--road-progress));
 }
 .road__trail-edge { stroke: var(--amber-deep); stroke-width: 10; }
 .road__trail      { stroke: var(--amber); stroke-width: 5; }
@@ -1229,36 +1289,19 @@ body:has(> .get-started[open]) { overflow: hidden; }
 .road__done--2 { animation: road-done-2 var(--road-play) var(--road-delay) ease-out both; }
 .road__done--3 { animation: road-done-3 var(--road-play) var(--road-delay) ease-out both; }
 
-/* "you" dot: one zero-length dash with round cap, moved along trail by dashoffset */
-.road__you path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 0 2;
-  /* not quite -1, zero-length dash right on path end does not draw */
-  stroke-dashoffset: -.999;
-  animation: road-walk var(--road-play) var(--road-delay) both;
+.road__you-move {
+  offset-path: url(#road-walk-path);
+  offset-distance: calc(100% * var(--road-progress));
 }
-/*
-  halo pulses only 3 times (4.8s), enough to cover walk, since growing stroke-width
-  makes browser redo style and paint every frame. Then .road__you-pulse keeps same beat
-  with scale and opacity, which GPU runs without main thread.
-*/
-.road__you .road__you-halo {
-  stroke: var(--sjsu);
-  stroke-width: 14;
-  stroke-opacity: 0;
-  animation: road-walk var(--road-play) var(--road-delay) both, road-pulse 1.6s ease-out 3;
-}
-/* circle is 44 wide like halo at full stroke, starts at 14 / 44 scale, delay waits for halo's 3 pulses */
 .road__you-pulse {
   fill: var(--sjsu);
   opacity: 0;
   transform-box: fill-box;
   transform-origin: center;
-  animation: road-pulse-settled 1.6s ease-out 4.8s infinite;
+  animation: road-pulse 1.6s ease-out infinite;
 }
-.road__you-ring { stroke: var(--surface); stroke-width: 22; }
-.road__you-dot  { stroke: var(--sjsu); stroke-width: 14; }
+.road__you-ring { fill: var(--surface); }
+.road__you-dot { fill: var(--sjsu); }
 
 .road__goal { fill: var(--amber); stroke: var(--amber-deep); stroke-width: 1; stroke-linejoin: round; }
 .road__goal,
@@ -1268,18 +1311,11 @@ body:has(> .get-started[open]) { overflow: hidden; }
 
 /* checks at 20.3%, 48.6% and 60.5% of trail, hops get quicker, last run goes behind card and settles on CS 157A */
 @keyframes road-walk {
-  0%       { stroke-dashoffset: 0;      animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  18%, 23% { stroke-dashoffset: -.2033; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  46%, 50% { stroke-dashoffset: -.4856; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  58%, 61% { stroke-dashoffset: -.6053; animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
-  100%     { stroke-dashoffset: -.999; }
-}
-@keyframes road-sweep {
-  0%       { stroke-dashoffset: 1;      animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  18%, 23% { stroke-dashoffset: .7967;  animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  46%, 50% { stroke-dashoffset: .5144;  animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
-  58%, 61% { stroke-dashoffset: .3947;  animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
-  100%     { stroke-dashoffset: 0; }
+  0%       { --road-progress: 0;     animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  18%, 23% { --road-progress: .2033; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  46%, 50% { --road-progress: .4856; animation-timing-function: cubic-bezier(.65, 0, .35, 1); }
+  58%, 61% { --road-progress: .6053; animation-timing-function: cubic-bezier(.45, 0, .2, 1); }
+  100%     { --road-progress: 1; }
 }
 /* each check pops when dot gets there */
 @keyframes road-done-1 {
@@ -1298,10 +1334,6 @@ body:has(> .get-started[open]) { overflow: hidden; }
   63%, 100% { opacity: 1; transform: scale(1); }
 }
 @keyframes road-pulse {
-  0%   { stroke-width: 14; stroke-opacity: .45; }
-  100% { stroke-width: 44; stroke-opacity: 0; }
-}
-@keyframes road-pulse-settled {
   0%   { opacity: .45; transform: scale(.318); }
   100% { opacity: 0; transform: scale(1); }
 }
@@ -1312,20 +1344,6 @@ body:has(> .get-started[open]) { overflow: hidden; }
 @keyframes road-glow {
   0%, 100% { opacity: .6; transform: scale(.9); }
   50%      { opacity: 1; transform: scale(1.1); }
-}
-
-/*
-  phones: card fills width, so art keeps fixed size (1440 x 900 art scaled to .85) and is shifted
-  so dot on CS 157A (art point 1010, 282) lands 300px from left and 240px under art top, just under card.
-  On short phones min() lifts art so dot stays at least 4rem above bottom edge.
-  Gold trail rises in from left edge, road ahead runs off right edge.
-*/
-@media (max-width: 40rem) {
-  .road {
-    inset: min(26rem, calc(100dvh - 19rem)) auto auto -34.9rem;
-    width: 76.5rem;
-    height: 47.8rem;
-  }
 }
 
 /* stars and drifting dots inside blue disc, shared by road art and catalog rail art (section 17) */
