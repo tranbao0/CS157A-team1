@@ -56,21 +56,22 @@ INSERT INTO sessions (session_id, term_id, name, start_date, end_date) VALUES
   (18, 16, 'Regular',          '2030-01-23', '2030-05-20');
 
 -- Core GE areas, then upper division (UD) SJSU Studies areas.
-INSERT INTO ge_areas (code, name) VALUES
-  ('1A',    'Written Communication I'),
-  ('1B',    'Critical Thinking and Writing'),
-  ('1C',    'Oral Communication'),
-  ('2',     'Mathematical Concepts and Quantitative Reasoning'),
-  ('3A',    'Arts'),
-  ('3B',    'Humanities'),
-  ('4',     'Social and Behavioral Sciences'),
-  ('5A',    'Physical Science'),
-  ('5B',    'Life Science'),
-  ('5C',    'Laboratory'),
-  ('6',     'Ethnic Studies'),
-  ('UD2/5', 'Earth, Environment, and Sustainability'),
-  ('UD3',   'Cultures and Global Understanding'),
-  ('UD4',   'Self, Society, and Equality in the U.S.');
+-- Area 4 needs two courses (6 units), every other area needs one.
+INSERT INTO ge_areas (code, name, courses_needed) VALUES
+  ('1A',    'Written Communication I',                          1),
+  ('1B',    'Critical Thinking and Writing',                    1),
+  ('1C',    'Oral Communication',                               1),
+  ('2',     'Mathematical Concepts and Quantitative Reasoning', 1),
+  ('3A',    'Arts',                                             1),
+  ('3B',    'Humanities',                                       1),
+  ('4',     'Social and Behavioral Sciences',                   2),
+  ('5A',    'Physical Science',                                 1),
+  ('5B',    'Life Science',                                     1),
+  ('5C',    'Laboratory',                                       1),
+  ('6',     'Ethnic Studies',                                   1),
+  ('UD2/5', 'Earth, Environment, and Sustainability',           1),
+  ('UD3',   'Cultures and Global Understanding',                1),
+  ('UD4',   'Self, Society, and Equality in the U.S.',          1);
 
 INSERT INTO courses (course_id, subject, course_number, title, units, description, ge_area_code) VALUES
   (1,  'CS',   '46A',  'Introduction to Programming',                     4.0, 'Basic programming in Java. Variables, control flow, methods, arrays and simple classes.', NULL),
@@ -123,10 +124,11 @@ INSERT INTO courses (course_id, subject, course_number, title, units, descriptio
   (47, 'CMPE', '165',  'Software Engineering Process Management',        3.0, 'Planning, estimating and managing software projects.', NULL),
   (48, 'CMPE', '172',  'Enterprise Software Platforms',                  3.0, 'Building and running large scale web and enterprise systems.', NULL),
   (49, 'CMPE', '187',  'Software Quality Engineering',                   3.0, 'Software testing methods and quality assurance.', NULL),
-  (50, 'CMPE', '195A', 'Senior Design Project I',                        2.0, 'First half of year-long team capstone project.', 'UD4'),
-  (51, 'ENGR', '195A', 'Global and Social Issues in Engineering',        1.0, 'Social and global side of engineering, taken with capstone.', 'UD4'),
-  (52, 'CMPE', '195B', 'Senior Design Project II',                       3.0, 'Second half of year-long team capstone project.', 'UD3'),
-  (53, 'ENGR', '195B', 'Global and Social Issues in Engineering',        1.0, 'Second part of engineering and society seminar.', 'UD3'),
+  -- CMPE 195A/B and ENGR 195A/B meet UD3 and UD4 only all four together, see ge_sequences
+  (50, 'CMPE', '195A', 'Senior Design Project I',                        2.0, 'First half of year-long team capstone project.', NULL),
+  (51, 'ENGR', '195A', 'Global and Social Issues in Engineering',        1.0, 'Social and global side of engineering, taken with capstone.', NULL),
+  (52, 'CMPE', '195B', 'Senior Design Project II',                       3.0, 'Second half of year-long team capstone project.', NULL),
+  (53, 'ENGR', '195B', 'Global and Social Issues in Engineering',        1.0, 'Second part of engineering and society seminar.', NULL),
   (54, 'ISE',  '164',  'Computer and Human Interaction',                 3.0, 'Designing and testing user interfaces around human needs.', NULL),
   (55, 'CS',   '156',  'Introduction to Artificial Intelligence',        3.0, 'Search, reasoning and learning methods in AI.', NULL),
   (56, 'CS',   '122',  'Advanced Programming with Python',               3.0, 'Python for data handling, scripting and larger programs.', NULL),
@@ -163,8 +165,7 @@ INSERT INTO courses (course_id, subject, course_number, title, units, descriptio
   (83, 'METR', '112',  'Global Climate Changes',                         3.0, NULL, 'UD2/5'),
   (84, 'CMPE', '198',  'Technology and Civilization',                    3.0, NULL, 'UD3'),
   (85, 'PHIL', '186',  'Professional and Business Ethics',               3.0, NULL, 'UD4'),
-  -- CMPE 195A/B and ENGR 195A/B count for UD3 and UD4 only as engineering capstone sequence,
-  -- so UD3 and UD4 each get third course that counts alone
+  -- third course for UD3 and UD4, CMPE/ENGR 195A/B count only as sequence (see ge_sequences)
   (86, 'ANTH', '115',  'The Emerging Global Culture',                    3.0, NULL, 'UD3'),
   (87, 'SOCI', '162',  'Race and Ethnic Relations',                      3.0, NULL, 'UD4');
 
@@ -421,6 +422,20 @@ INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES
   (4, '5B'), (4, '5C'), (4, '6'), (4, 'UD2/5'), (4, 'UD3'), (4, 'UD4'),
   (8, '1A'), (8, '1B'), (8, '1C'), (8, '5A'), (8, '5B'), (8, '5C'),
   (11, '1A'), (11, '1C'), (11, '2'), (11, '4');
+
+-- SJSU 2025-2026 catalog: CMPE 195A, CMPE 195B, ENGR 195A and ENGR 195B meet UD3 and UD4
+-- only when all four are taken as part of CMPE major sequence. Majors 2 = SE-BS, 3 = CMPE-BS.
+INSERT INTO ge_sequences (sequence_id, name) VALUES
+  (1, 'CMPE senior design sequence');
+
+INSERT INTO ge_sequence_courses (sequence_id, course_id) VALUES
+  (1, 50), (1, 51), (1, 52), (1, 53);
+
+INSERT INTO ge_sequence_areas (sequence_id, ge_area_code) VALUES
+  (1, 'UD3'), (1, 'UD4');
+
+INSERT INTO ge_sequence_majors (sequence_id, major_id) VALUES
+  (1, 2), (1, 3);
 
 INSERT INTO elective_groups (group_id, roadmap_id, name, min_units, min_courses) VALUES
   (1, 2, 'Major Electives', 17.0, NULL),

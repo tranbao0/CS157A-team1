@@ -70,6 +70,19 @@ class UpperDivisionGeRuleTest {
 		assertTrue(UpperDivisionGeRule.OTHER_COURSES.contains("CS 100W"));
 	}
 
+	// Area 4 needs 2 courses, so one Area 4 course leaves it open
+	@Test
+	void areaThatNeedsTwoCoursesStaysOpenWithOne() {
+		Map<Integer, String> fourAreas = Map.of(UD_COURSE, "UD3", 6, "4", 7, "4");
+		Map<Integer, Double> fourUnits = Map.of(UD_COURSE, 3.0, 6, 3.0, 7, 3.0, 9, 57.0);
+		GeAreaCredit credit = new GeAreaCredit(fourAreas, fourUnits, Map.of("4", 2), List.of());
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(credit, Set.of(9, 6), Set.of(), Set.of("4"), Set.of());
+		assertEquals(List.of("core GE Area 4 (2 courses)"), rule.findMissing(UD_COURSE, 20272, List.of(), 0));
+
+		UpperDivisionGeRule both = new UpperDivisionGeRule(credit, Set.of(9, 6, 7), Set.of(), Set.of("4"), Set.of());
+		assertEquals(List.of(), both.findMissing(UD_COURSE, 20272, List.of(), 0));
+	}
+
 	@Test
 	void listsMissingStandingAndCoreAreas() {
 		UpperDivisionGeRule rule = rule(Set.of(1), Set.of(), Set.of("1A", "2", "5A"));

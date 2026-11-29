@@ -1,6 +1,7 @@
 package com.coursecraft.service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,10 +13,11 @@ import com.coursecraft.model.PlannedCourse;
  * SJSU rule for every upper division (UD) GE course: completion of core GE and upper division standing.
  * Core GE = lower division GE areas student's roadmap requires (every lower division area when roadmap lists none).
  * Upper division standing = 60 units, counting passed courses and courses planned in earlier terms.
- * Area is met by passed or earlier planned course in that area, or by placement (W-I -> 1A, M-I -> 2).
- * 5C is also met by 4-unit 5A or 5B lab course, same rule as RoadmapDao GE audit.
+ * Area is met when GeAreaCredit counts enough passed or earlier planned courses for it (Area 4 needs 2),
+ * or by placement (W-I -> 1A, M-I -> 2). Same counting as RoadmapDao GE audit and PlanGenerator.
  * prerequisite_groups cannot hold this rule, so PrerequisiteCheck and PlanAvailability ask this class too.
- * Some courses with no UD GE area have same catalog rule, OTHER_COURSES lists them.
+ * Some courses with no UD GE area have same catalog rule, OTHER_COURSES lists them,
+ * and GeRuleDao also adds courses of GE sequences (CMPE/ENGR 195A/B), which have no area of their own.
  */
 public class UpperDivisionGeRule {
 
@@ -24,33 +26,36 @@ public class UpperDivisionGeRule {
 	// non UD GE courses whose catalog prerequisite also says completion of core GE and upper division standing
 	public static final Set<String> OTHER_COURSES = Set.of("CS 100W");
 
-	// course ID -> GE area code, only courses that have one
-	private final Map<Integer, String> courseAreas;
-	// course ID -> units, every course
-	private final Map<Integer, Double> courseUnits;
+	private final GeAreaCredit credit;
 	private final Set<Integer> passedIds;
 	private final Set<String> placementAreas;
 	// TreeSet sorts area codes, so message lists 1A, 1B ... 6 in order
 	private final Set<String> coreAreas;
-	// IDs of OTHER_COURSES found in courses table
+	// IDs of courses rule covers besides UD GE courses
 	private final Set<Integer> otherCourseIds;
 
-	public UpperDivisionGeRule(Map<Integer, String> courseAreas, Map<Integer, Double> courseUnits,
-			Set<Integer> passedIds, Set<String> placementAreas, Set<String> coreAreas, Set<Integer> otherCourseIds) {
-		this.courseAreas = courseAreas;
-		this.courseUnits = courseUnits;
+	public UpperDivisionGeRule(GeAreaCredit credit, Set<Integer> passedIds, Set<String> placementAreas,
+			Set<String> coreAreas, Set<Integer> otherCourseIds) {
+		this.credit = credit;
 		this.passedIds = passedIds;
 		this.placementAreas = placementAreas;
 		this.coreAreas = new TreeSet<>(coreAreas);
 		this.otherCourseIds = otherCourseIds;
 	}
 
-	// tells if rule covers course: UD GE course (area code starts with UD) or one of OTHER_COURSES
+	// short form for tests: every area needs one course, no GE sequences
+	public UpperDivisionGeRule(Map<Integer, String> courseAreas, Map<Integer, Double> courseUnits,
+			Set<Integer> passedIds, Set<String> placementAreas, Set<String> coreAreas, Set<Integer> otherCourseIds) {
+		this(new GeAreaCredit(courseAreas, courseUnits, Map.of(), List.of()), passedIds, placementAreas, coreAreas,
+				otherCourseIds);
+	}
+
+	// tells if rule covers course: UD GE course (area code starts with UD) or one of other courses
 	public boolean appliesTo(int courseId) {
 		if (otherCourseIds.contains(courseId)) {
 			return true;
 		}
-		String area = courseAreas.get(courseId);
+		String area = credit.areaOf(courseId);
 		return area != null && area.startsWith("UD");
 	}
 
@@ -65,19 +70,16 @@ public class UpperDivisionGeRule {
 			return missing;
 		}
 
-		double units = 0;
-		Set<String> metAreas = new TreeSet<>(placementAreas);
-		for (int passedId : passedIds) {
-			units = units + unitsOf(passedId);
-			addArea(metAreas, passedId);
-		}
+		// passed courses, then earlier planned ones, a course in both counts once
+		Set<Integer> counted = new HashSet<>(passedIds);
 		for (PlannedCourse course : planned) {
-			int id = course.getCourseId();
-			// passed course already counted above, so it is not counted twice
-			if (id != skipCourseId && course.getTermOrder() < targetTermOrder && !passedIds.contains(id)) {
-				units = units + unitsOf(id);
-				addArea(metAreas, id);
+			if (course.getCourseId() != skipCourseId && course.getTermOrder() < targetTermOrder) {
+				counted.add(course.getCourseId());
 			}
+		}
+		double units = 0;
+		for (int id : counted) {
+			units = units + credit.unitsOf(id);
 		}
 
 		if (units < STANDING_UNITS) {
@@ -85,10 +87,16 @@ public class UpperDivisionGeRule {
 					+ formatUnits(units) + " so far)");
 		}
 
+		Map<String, Integer> counts = credit.countAreas(counted);
 		List<String> openAreas = new ArrayList<>();
 		for (String area : coreAreas) {
-			if (!metAreas.contains(area)) {
-				openAreas.add(area);
+			if (!placementAreas.contains(area) && credit.remaining(area, counts) > 0) {
+				int needed = credit.coursesNeeded(area);
+				if (needed > 1) {
+					openAreas.add(area + " (" + needed + " courses)");
+				} else {
+					openAreas.add(area);
+				}
 			}
 		}
 		if (openAreas.size() == 1) {
@@ -107,26 +115,6 @@ public class UpperDivisionGeRule {
 			int removedCourseId) {
 		return findMissing(laterCourseId, laterTermOrder, planned, 0).isEmpty()
 				&& !findMissing(laterCourseId, laterTermOrder, planned, removedCourseId).isEmpty();
-	}
-
-	private double unitsOf(int courseId) {
-		Double units = courseUnits.get(courseId);
-		if (units == null) {
-			return 0;
-		}
-		return units;
-	}
-
-	// adds course's GE area, and 5C too when course is 4-unit 5A or 5B lab course
-	private void addArea(Set<String> metAreas, int courseId) {
-		String area = courseAreas.get(courseId);
-		if (area == null) {
-			return;
-		}
-		metAreas.add(area);
-		if ((area.equals("5A") || area.equals("5B")) && unitsOf(courseId) >= 4.0) {
-			metAreas.add("5C");
-		}
 	}
 
 	// 45.0 shows as "45", 45.5 stays "45.5"
