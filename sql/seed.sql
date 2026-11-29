@@ -649,6 +649,12 @@ INSERT INTO group_accepts_category (group_id, category_code, min_ppa_score) VALU
   (37, 'W-I',   NULL),
   (66, 'W-I',   NULL), (67, 'W-I',   NULL), (68, 'W-I',   NULL);
 
+-- SJSU 2025-2026 catalog notes: ENGL 1B is not open to students who completed ENGL 2, and the other way around.
+-- 37 = ENGL 1B, 66 = ENGL 2. Only seed courses with such a note.
+INSERT INTO course_exclusions (course_id, excluded_course_id) VALUES
+  (37, 66),
+  (66, 37);
+
 -- Fall 2026 courses show as 1 (in progress).
 INSERT INTO completed (student_id, course_id, taken_and_passed) VALUES
   -- Jordan: second year, in CS 146 and CS 151 now

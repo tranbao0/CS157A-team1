@@ -10,6 +10,7 @@ import java.util.Set;
 
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.CompletedDao;
+import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.SessionDao;
 import com.coursecraft.dao.PrerequisiteDao;
@@ -25,6 +26,7 @@ public class PlanAvailability {
     private List<PlannedCourse> planned = List.of();
     private Map<Integer, List<String>> placements = Map.of();
     private UpperDivisionGeRule udRule;
+    private CourseExclusions exclusions = CourseExclusions.NONE;
     private final Set<Integer> completed = new HashSet<>();
     private final Set<Integer> inPlan = new HashSet<>();
     private final Map<Integer, Integer> sessionTerms = new HashMap<>();
@@ -63,6 +65,7 @@ public class PlanAvailability {
         completed.addAll(new CompletedDao().findPassedIds(connection, studentId));
         sessionTerms.putAll(new SessionDao().findOpenTermOrders(connection));
         udRule = new GeRuleDao().load(connection, studentId);
+        exclusions = new CourseExclusionDao().load(connection);
     }
 
     public boolean hasStudent() {
@@ -87,6 +90,12 @@ public class PlanAvailability {
         }
         String key = courseId + ":" + sessionId;
         if (!reasons.containsKey(key)) {
+            // closed course (ENGL 2 after ENGL 1B) cannot be fixed by planning, so its reason comes first
+            String conflict = exclusions.findConflict(courseId, completed, planned);
+            if (conflict != null) {
+                reasons.put(key, conflict);
+                return conflict;
+            }
             List<String> missing = new PrerequisiteCheck().findMissing(courseId, sessionTerms.get(sessionId),
                     groups, planned, placements);
             // same UD GE rule plan add checks, so + Plan is off whenever add would refuse

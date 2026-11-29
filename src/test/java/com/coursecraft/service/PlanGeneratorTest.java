@@ -190,6 +190,33 @@ class PlanGeneratorTest {
 				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
 	}
 
+	// 37 = ENGL 1B and 66 = ENGL 2 close each other, like course_exclusions in seed
+	private final CourseExclusions englPair = new CourseExclusions(
+			Map.of(37, Set.of(66), 66, Set.of(37)), Map.of(37, "ENGL 1B", 66, "ENGL 2"));
+
+	@Test
+	void skipsGeOptionThatWaitingRoadmapCourseCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"),
+				24, geCourse(24, "PHIL", "57", "1B", "3"));
+		// ENGL 2 sorts before PHIL 57, but roadmap's ENGL 1B closes it
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(), englPair));
+		assertTrue(rows.contains("7:24*"), rows.toString());
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
+	@Test
+	void listsRoadmapCourseThatPassedCourseClosesAsUnplaced() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		assertEquals(List.of("37:ENGL 1B is not open to students who completed ENGL 2."),
+				describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(), List.of(),
+						Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair)));
+	}
+
 	@Test
 	void leavesAreaEmptyWhenItsOnlyCourseBelongsToAnotherMajor() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(10, geCourse(10, "CS", "10", "1B", "3"));

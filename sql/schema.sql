@@ -225,6 +225,17 @@ CREATE TABLE group_accepts_category (
   CHECK (min_ppa_score BETWEEN 0 AND 100)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
+-- One course that is not open to students who completed another course,
+-- e.g. ENGL 2 is not open to students who completed ENGL 1B. Each direction is its own row.
+CREATE TABLE course_exclusions (
+  course_id          INT NOT NULL,
+  excluded_course_id INT NOT NULL,
+  PRIMARY KEY (course_id, excluded_course_id),
+  FOREIGN KEY (course_id)          REFERENCES courses (course_id),
+  FOREIGN KEY (excluded_course_id) REFERENCES courses (course_id),
+  CHECK (course_id <> excluded_course_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
 -- One placement category student holds. App keeps at most one per kind (Math, Writing).
 CREATE TABLE student_placements (
   student_id    INT         NOT NULL,

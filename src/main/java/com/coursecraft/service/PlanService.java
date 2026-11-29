@@ -8,6 +8,7 @@ import java.util.List;
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CompletedDao;
 import com.coursecraft.dao.CourseDao;
+import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.SectionDao;
@@ -86,6 +87,13 @@ public class PlanService {
 			SessionInfo planned = sessionDao.find(connection, plannedSessionId);
 			return new PlanAddResult(409,
 					course.getCode() + " is already in your plan for " + planned.getLabel() + ".");
+		}
+
+		// catalog "not open to students who completed", like ENGL 2 after ENGL 1B
+		String conflict = new CourseExclusionDao().load(connection).findConflict(courseId,
+				new CompletedDao().findPassedIds(connection, studentId), planEntryDao.findForStudent(connection, studentId));
+		if (conflict != null) {
+			return new PlanAddResult(409, conflict);
 		}
 
 		List<String> missing = new PrerequisiteCheck().findMissing(connection, studentId, courseId,

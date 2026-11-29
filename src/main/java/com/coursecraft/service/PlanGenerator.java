@@ -15,6 +15,7 @@ import java.util.TreeMap;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CourseDao;
+import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.GePickDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
@@ -59,7 +60,8 @@ public class PlanGenerator {
 				prerequisites.findOpenGroups(connection, studentId, year), prerequisites.findPlacementOptions(connection),
 				udRule, catalog, new BottleneckScoreDao().findNewestRisks(connection),
 				roadmap.findGeAreasForStudent(connection, studentId),
-				new GePickDao().findOtherMajorCourseIds(connection, studentId));
+				new GePickDao().findOtherMajorCourseIds(connection, studentId),
+				new CourseExclusionDao().load(connection));
 		Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 		for (ProposedTerm term : plan.getTerms()) {
 			if (gradTermId != null && gradTermId == term.getTermId()) {
@@ -80,8 +82,32 @@ public class PlanGenerator {
 			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
 			List<RoadmapGeStatus> geAreas, Set<Integer> otherMajorCourseIds) {
+		return mapCourses(courses, sessions, saved, groups, placements, udRule, catalog, risks, geAreas,
+				otherMajorCourseIds, CourseExclusions.NONE);
+	}
+
+	// exclusions: catalog "not open to students who completed" pairs, like ENGL 1B and ENGL 2
+	static GeneratedPlan mapCourses(List<RoadmapCourse> courses, List<SessionInfo> sessions,
+			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
+			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
+			List<RoadmapGeStatus> geAreas, Set<Integer> otherMajorCourseIds, CourseExclusions exclusions) {
 		GeneratedPlan plan = new GeneratedPlan();
 		List<RoadmapCourse> pending = findMissing(courses);
+		// roadmap course a passed or saved course closes can never be planned, so it is listed unplaced with why
+		Set<Integer> passedIds = new HashSet<>();
+		for (TranscriptCourse course : catalog.values()) {
+			if (course.isPassed()) {
+				passedIds.add(course.getCourseId());
+			}
+		}
+		for (RoadmapCourse course : new ArrayList<>(pending)) {
+			String conflict = exclusions.findConflict(course.getCourseId(), passedIds, saved);
+			if (conflict != null) {
+				pending.remove(course);
+				plan.getUnplaced().add(new UnplacedCourse(course.getCourseId(), course.getCode(),
+						Double.parseDouble(course.getUnits()), conflict));
+			}
+		}
 		pending.sort(new RoadmapOrder());
 		int earliest = earliestPosition(pending);
 		Map<Integer, Double> savedUnits = new HashMap<>();
@@ -114,7 +140,7 @@ public class PlanGenerator {
 		}
 		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
 		finishPlacement(plan, result, earliest, saved.size(), geAreas, sessions, groups, placements, udRule, catalog, risks,
-				otherMajorCourseIds);
+				otherMajorCourseIds, exclusions, passedIds);
 		Comparator<ProposedEntry> displayOrder = new ProposedEntryOrder();
 		for (Map.Entry<Integer, List<ProposedEntry>> group : result.entries.entrySet()) {
 			SessionInfo session = sessions.get(group.getKey());
@@ -134,7 +160,8 @@ public class PlanGenerator {
 	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest, int savedCount,
 			List<RoadmapGeStatus> geAreas, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog,
-			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds) {
+			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds, CourseExclusions exclusions,
+			Set<Integer> passedIds) {
 		Set<String> covered = new HashSet<>();
 		for (PlannedCourse row : result.planned) {
 			coverGeAreas(covered, catalog.get(row.getCourseId()));
@@ -169,7 +196,7 @@ public class PlanGenerator {
 		Map<String, Integer> firstPickTerm = new HashMap<>();
 		int maxRounds = Math.max(1, sessions.size() * optionsByArea.size());
 		for (int round = 0; ; round++) {
-			boolean picked = pickOpenAreas(result, optionsByArea, covered, picks, firstPickTerm,
+			boolean picked = pickOpenAreas(result, optionsByArea, covered, picks, firstPickTerm, exclusions, passedIds,
 					sessions, groups, placements, udRule);
 			int previousWaiting = result.pending.size();
 			int waitingCount;
@@ -211,7 +238,17 @@ public class PlanGenerator {
 			if (covered.contains(area.getKey()) || area.getValue().isEmpty()) {
 				continue;
 			}
-			TranscriptCourse top = area.getValue().get(0);
+			// best option student can still take, a closed one (ENGL 2 after ENGL 1B) is never named
+			TranscriptCourse top = null;
+			Set<Integer> taken = takenIds(result, passedIds);
+			for (TranscriptCourse option : area.getValue()) {
+				if (top == null && !exclusions.isClosed(option.getCourseId(), taken)) {
+					top = option;
+				}
+			}
+			if (top == null) {
+				continue;
+			}
 			String reason = top.getCode() + " has no term available yet.";
 			if (!sessions.isEmpty()) {
 				reason = finalUnplacedReason(top.getCourseId(), sessions.get(sessions.size() - 1),
@@ -285,6 +322,7 @@ public class PlanGenerator {
 
 	private static boolean pickOpenAreas(Placement result, Map<String, List<TranscriptCourse>> optionsByArea,
 			Set<String> covered, Map<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm,
+			CourseExclusions exclusions, Set<Integer> passedIds,
 			List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
 		boolean picked = false;
@@ -293,6 +331,10 @@ public class PlanGenerator {
 				continue;
 			}
 			for (TranscriptCourse course : area.getValue()) {
+				// skip option a passed, planned, picked or still waiting roadmap course closes (ENGL 2 vs ENGL 1B)
+				if (exclusions.isClosed(course.getCourseId(), takenIds(result, passedIds))) {
+					continue;
+				}
 				int index = findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()),
 						firstPickTerm.getOrDefault(area.getKey(), 0),
 						sessions, result.planned, groups, placements, udRule);
@@ -309,6 +351,18 @@ public class PlanGenerator {
 			}
 		}
 		return picked;
+	}
+
+	// passed courses, every row in plan so far (saved, placed, picked), and roadmap courses still waiting
+	private static Set<Integer> takenIds(Placement result, Set<Integer> passedIds) {
+		Set<Integer> ids = new HashSet<>(passedIds);
+		for (PlannedCourse row : result.planned) {
+			ids.add(row.getCourseId());
+		}
+		for (RoadmapCourse course : result.pending) {
+			ids.add(course.getCourseId());
+		}
+		return ids;
 	}
 
 	private static String finalUnplacedReason(int courseId, SessionInfo lastTerm, List<PrerequisiteGroup> groups,
