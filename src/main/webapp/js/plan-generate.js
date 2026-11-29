@@ -2,9 +2,9 @@
   'use strict';
 
   var emptyMessages = {
-    noMajor: ['Pick your major on ', ' to generate a plan.'],
-    partialRoadmap: ['CourseCraft does not have the full course list for your major yet. If you picked the wrong major, change it on ', '.'],
-    nothingLeft: ['Every course on your roadmap is passed or already in your plan.']
+    noMajor: ['Choose your major on ', ' to generate a plan.'],
+    partialRoadmap: ['CourseCraft does not have your major\'s full roadmap yet. Add courses from the catalog, or change your major on ', ' if you picked the wrong one.'],
+    nothingLeft: ['Every course on your roadmap is already completed or in My plan.']
   };
   var defaultEmptyMessage = 'No courses to add yet.';
   var profileLinkText = 'Profile';
