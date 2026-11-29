@@ -47,11 +47,10 @@ class PlanGeneratorTest {
 				4, geCourse(4, "CS", "4", "3B", "3"),
 				10, geCourse(10, "CS", "10", "1A", "3"),
 				11, geCourse(11, "CS", "11", "4", "3"),
-				12, geCourse(12, "CS", "12", "5C", "1"),
-				13, geCourse(13, "CS", "13", "UD3", "3"));
+				12, geCourse(12, "CS", "12", "5C", "1"));
 		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("1A", "", "Placement (W-I)", true),
 				new RoadmapGeStatus("4", "", "HIST 15", true), openArea("3A"), openArea("3B"),
-				openArea("5A"), openArea("5C"), openArea("UD3"), openArea("6"));
+				openArea("5A"), openArea("5C"), openArea("6"));
 		assertEquals(List.of("7:3", "7:4*", "9:1"),
 				geSchedule(List.of(required(1, 1), required(3, 1)), List.of(planned(2, 20264)),
 						List.of(group(1, 4)), catalog, Map.of(), areas));
@@ -169,6 +168,81 @@ class PlanGeneratorTest {
 		assertEquals(List.of("1:Needs upper division standing (60 units passed or planned before this term, "
 				+ "57 so far), and core GE Area 1A first."), describe(PlanGenerator.mapCourses(roadmap, sessions(),
 						List.of(), List.of(), Map.of(), rule, Map.of(), Map.of(), List.of(openArea("1A")))));
+	}
+
+	@Test
+	void skipsOtherMajorCourseWhenPickingUpperDivisionGe() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "UD3", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "UD3", 11, "UD3"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		assertEquals(List.of("7:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), rule, catalog, Map.of(), List.of(openArea("UD3")), Set.of(10))));
+	}
+
+	@Test
+	void skipsOtherMajorCourseWhenPickingCoreGe() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1B", "3"),
+				11, geCourse(11, "CS", "11", "1B", "3"));
+		assertEquals(List.of("7:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
+	}
+
+	@Test
+	void leavesAreaEmptyWhenItsOnlyCourseBelongsToAnotherMajor() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(10, geCourse(10, "CS", "10", "1B", "3"));
+		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
+	}
+
+	@Test
+	void picksUpperDivisionGeAfterCoreGeAndSixtyUnits() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1A", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 11, "UD3"),
+				Map.of(10, 3.0, 20, 57.0), Set.of(20), Set.of(), Set.of("1A"), Set.of());
+		assertEquals(List.of("7:10*", "9:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), rule, catalog, Map.of(), List.of(openArea("UD3"), openArea("1A")))));
+	}
+
+	@Test
+	void reservesUpperDivisionGeForWaitingRoadmapCourse() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				1, geCourse(1, "CS", "1", "UD3", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"),
+				12, geCourse(12, "CS", "12", "UD4", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(1, "UD3", 11, "UD3", 12, "UD4"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		assertEquals(List.of("7:12*", "1:Needs CS 99 first."), describe(PlanGenerator.mapCourses(
+				List.of(required(1, 1)), sessions(), List.of(), List.of(group(1, 99)), Map.of(),
+				rule, catalog, Map.of(), List.of(openArea("UD3"), openArea("UD4")))));
+	}
+
+	@Test
+	void explainsUpperDivisionGeWithInsufficientUnits() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1A", "3"),
+				11, geCourse(11, "CS", "11", "UD2/5", "3"),
+				12, geCourse(12, "CS", "12", "UD2/5", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 11, "UD2/5", 12, "UD2/5"),
+				Map.of(10, 3.0, 20, 56.0), Set.of(20), Set.of(), Set.of("1A"), Set.of());
+		assertEquals(List.of("7:10*", "11:Needs upper division standing "
+				+ "(60 units passed or planned before this term, 59 so far) first."),
+				describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+						rule, catalog, Map.of(), List.of(openArea("1A"), openArea("UD2/5")))));
+	}
+
+	@Test
+	void skipsEligibleUpperDivisionTermWhenPickWouldExceedUnitCap() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(11, geCourse(11, "CS", "11", "UD4", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(11, "UD4"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		GeneratedPlan plan = checkedPlan(List.of(), sessions(), savedLoads(17), List.of(), Map.of(),
+				catalog, Map.of(), List.of(openArea("UD4")), rule);
+		assertEquals(List.of("9:11*"), describe(plan));
 	}
 
 	@Test
@@ -762,8 +836,14 @@ class PlanGeneratorTest {
 	private GeneratedPlan checkedPlan(List<RoadmapCourse> courses, List<SessionInfo> sessions, List<PlannedCourse> saved,
 			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, Map<Integer, TranscriptCourse> catalog,
 			Map<Integer, String> risks, List<RoadmapGeStatus> areas) {
+		return checkedPlan(courses, sessions, saved, groups, placements, catalog, risks, areas, NO_UD_GE_RULE);
+	}
+
+	private GeneratedPlan checkedPlan(List<RoadmapCourse> courses, List<SessionInfo> sessions, List<PlannedCourse> saved,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, Map<Integer, TranscriptCourse> catalog,
+			Map<Integer, String> risks, List<RoadmapGeStatus> areas, UpperDivisionGeRule udRule) {
 		GeneratedPlan plan = PlanGenerator.mapCourses(courses, sessions, saved, groups, placements,
-				NO_UD_GE_RULE, catalog, risks, areas);
+				udRule, catalog, risks, areas);
 		Set<Integer> geOptions = new HashSet<>();
 		for (RoadmapGeStatus area : areas) {
 			for (TranscriptCourse course : catalog.values()) {
