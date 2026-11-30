@@ -151,6 +151,7 @@ public class PlanGenerator {
 						+ row.getTermLabel() + ".");
 			}
 		}
+		saved = withoutClosedCredit(saved, exclusions, passedIds);
 		pending.sort(new RoadmapOrder());
 		int earliest = earliestPosition(pending);
 		Map<Integer, Double> savedUnits = new HashMap<>();
@@ -412,6 +413,27 @@ public class PlanGenerator {
 			}
 		}
 		return picked;
+	}
+
+	/*
+	   Swaps each saved row a passed course closes (ENGL 1B after ENGL 2) for a stand-in with negative course ID.
+	   Stand-in keeps its term and units, so term room stays the same while the row is still saved,
+	   but matches no prerequisite option and gives no GE or unit credit, like My plan and plan add.
+	   So preview picks a replacement (another Area 3B course) and never leans on the closed course.
+	 */
+	private static List<PlannedCourse> withoutClosedCredit(List<PlannedCourse> saved, CourseExclusions exclusions,
+			Set<Integer> passedIds) {
+		List<PlannedCourse> rows = new ArrayList<>();
+		for (PlannedCourse row : saved) {
+			if (!passedIds.contains(row.getCourseId()) && exclusions.isClosed(row.getCourseId(), passedIds)) {
+				rows.add(new PlannedCourse(row.getPlanEntryId(), -row.getCourseId(), row.getCode(), row.getTitle(),
+						row.getUnits(), row.getTermId(), row.getTermLabel(), row.getSeason(), row.getTermOrder(),
+						row.getRiskLevel()));
+			} else {
+				rows.add(row);
+			}
+		}
+		return rows;
 	}
 
 	// passed courses, every row in plan so far (saved, placed, picked), and roadmap courses still waiting

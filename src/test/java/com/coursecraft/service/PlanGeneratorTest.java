@@ -240,6 +240,26 @@ class PlanGeneratorTest {
 		assertFalse(rows.toString().contains(":66"), rows.toString());
 	}
 
+	// saved ENGL 1B is closed once ENGL 2 is passed, so it gives Area 3B nothing and preview picks PHIL 10 instead
+	@Test
+	void closedSavedCourseGivesNoGeCredit() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("3B")), Set.of(), englPair));
+		assertTrue(rows.toString().contains(":32*"), rows.toString());
+
+		// without ENGL 2 passed, saved ENGL 1B still covers 3B and nothing is picked
+		Map<Integer, TranscriptCourse> open = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"));
+		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b),
+				List.of(), Map.of(), NO_UD_GE_RULE, open, Map.of(), List.of(openArea("3B")), Set.of(), englPair)));
+	}
+
 	@Test
 	void warnsAboutSavedCourseThatPassedCourseNowCloses() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(
