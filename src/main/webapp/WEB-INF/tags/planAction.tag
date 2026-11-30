@@ -26,16 +26,15 @@
     </c:when>
     <c:when test="${done}"><button class="<c:out value='${buttonClass}'/> is-added" type="button" disabled>Completed</button></c:when>
     <c:when test="${planned}"><button class="<c:out value='${buttonClass}'/> is-added" type="button" disabled>In plan</button></c:when>
+    <c:when test="${!empty reason}"><p tabindex="0" class="plan-action__reason" id="<c:out value='${actionId}'/>-reason"><c:out value="${reason}"/></p></c:when>
     <c:otherwise>
         <form method="post" action="${pageContext.request.contextPath}/plan/add" class="plan-action__form">
             <input type="hidden" name="courseId" value="<c:out value='${courseId}'/>">
             <input type="hidden" name="sessionId" value="<c:out value='${sessionId}'/>">
             <input type="hidden" name="returnTo" value="<c:out value='${returnTo}'/>">
             <button class="<c:out value='${buttonClass}'/> js-plan-add" type="submit"
-                data-course-id="<c:out value='${courseId}'/>" data-session-id="<c:out value='${sessionId}'/>"
-                <c:if test="${!empty reason}">disabled aria-disabled="true" aria-describedby="<c:out value='${actionId}'/>-reason"</c:if>>+ Plan</button>
+                data-course-id="<c:out value='${courseId}'/>" data-session-id="<c:out value='${sessionId}'/>">+ Plan</button>
         </form>
-        <c:if test="${!empty reason}"><p tabindex="0" class="plan-action__reason" id="<c:out value='${actionId}'/>-reason"><c:out value="${reason}"/></p></c:if>
     </c:otherwise>
 </c:choose>
 </div>
