@@ -26,7 +26,17 @@
 		</div>
 
 		<fieldset class="fieldset">
-			<legend class="fieldset__legend">Placement</legend>
+			<c:choose>
+				<c:when test="${placementCovered}">
+					<legend class="visually-hidden">Placement</legend>
+					<details class="placement-fold"<c:if test="${not empty error or not empty ppaText}"> open</c:if>>
+						<summary class="is-done">
+							<span class="rm-mark" aria-hidden="true">&#10003;</span>
+							<span>Placement not needed: your courses cover it</span>
+						</summary>
+				</c:when>
+				<c:otherwise><legend class="fieldset__legend">Placement</legend></c:otherwise>
+			</c:choose>
 			<p class="field__hint">From your SJSU admission portal. Some math and science courses need it.</p>
 
 			<div class="field">
@@ -62,6 +72,7 @@
 				<%-- after refused form, field shows exactly what student typed, even text that is not number --%>
 				<p class="field__hint" id="profile-ppa-hint">Precalculus Proficiency Assessment, 0 to 100. Leave empty if you have not taken it.</p>
 			</div>
+			<c:if test="${placementCovered}"></details></c:if>
 		</fieldset>
 
 		<button type="submit" class="btn btn--primary btn--block">Save profile</button>

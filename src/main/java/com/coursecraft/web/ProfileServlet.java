@@ -1,10 +1,13 @@
 package com.coursecraft.web;
 
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 
+import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.model.StudentProfile;
 import com.coursecraft.service.ProfileService;
+import com.coursecraft.util.Db;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -127,10 +130,14 @@ public class ProfileServlet extends HttpServlet {
 	private void showForm(HttpServletRequest request, HttpServletResponse response, StudentProfile shown,
 			StudentProfile saved, String ppaText, String error) throws ServletException, IOException {
 		ProfileService service = new ProfileService();
+		int studentId = (Integer) request.getSession().getAttribute("studentId");
 		try {
 			request.setAttribute("roadmaps", service.listRoadmaps(saved.getRoadmapId()));
 			request.setAttribute("terms", service.listTerms(saved.getGradTermId()));
 			request.setAttribute("categories", service.listCategories());
+			try (Connection connection = Db.getConnection()) {
+				request.setAttribute("placementCovered", new PrerequisiteDao().isPlacementCovered(connection, studentId));
+			}
 		} catch (SQLException e) {
 			throw new ServletException("Could not load profile.", e);
 		}

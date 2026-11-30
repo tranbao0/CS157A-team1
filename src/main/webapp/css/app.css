@@ -977,6 +977,27 @@ body:has(> .narrow) > .site-footer {
 /* fields inside group keep same spacing as .stack */
 .fieldset > .field { margin-top: 1.125rem; }
 
+.placement-fold > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .25rem .375rem;
+  padding: .625rem .5rem;
+  cursor: pointer;
+  list-style: none;
+  background: var(--low-bg);
+  border: 1px solid var(--low-line);
+  border-radius: var(--r-md);
+  color: var(--low-ink);
+  font-size: .8125rem;
+  font-weight: 700;
+}
+.placement-fold > summary::-webkit-details-marker { display: none; }
+.placement-fold > summary::after { content: "Show"; font-size: .875rem; font-weight: 500; color: var(--sjsu); }
+.placement-fold[open] > summary::after { content: "Hide"; }
+.placement-fold > summary + .field__hint,
+.placement-fold > .field { margin-top: 1.125rem; }
+
 .stack .btn--primary { min-height: 3.1875rem; margin-top: .375rem; font-size: 1rem; }
 
 .note { margin: 1.5rem 0 0; font-size: .875rem; color: var(--ink-3); }
