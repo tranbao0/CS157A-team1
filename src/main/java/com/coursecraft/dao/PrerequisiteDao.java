@@ -5,9 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
+import java.util.Set;
 
 import com.coursecraft.model.PrerequisiteGroup;
 
@@ -20,6 +22,123 @@ public class PrerequisiteDao {
 			return Integer.MAX_VALUE;
 		}
 		return catalogYear;
+	}
+
+	// checks if passed courses cover every use of placement on student's roadmap
+	public boolean isPlacementCovered(Connection connection, int studentId) throws SQLException {
+		// read student's roadmap and catalog year
+		String roadmapSql = "SELECT r.roadmap_id, r.catalog_year "
+				+ "FROM students s JOIN roadmaps r ON r.roadmap_id = s.roadmap_id "
+				+ "WHERE s.student_id = ?";
+		int roadmapId;
+		int catalogYear;
+		try (PreparedStatement statement = connection.prepareStatement(roadmapSql)) {
+			statement.setInt(1, studentId);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					return false;
+				}
+				roadmapId = rs.getInt("roadmap_id");
+				catalogYear = rs.getInt("catalog_year");
+			}
+		}
+
+		// both GE areas that accept placement need passed courses
+		String geSql = "SELECT COUNT(DISTINCT c.ge_area_code) AS area_count "
+				+ "FROM completed cm JOIN courses c ON c.course_id = cm.course_id "
+				+ "WHERE cm.student_id = ? AND cm.taken_and_passed = 1 "
+				+ "AND c.ge_area_code IN ('1A', '2')";
+		try (PreparedStatement statement = connection.prepareStatement(geSql)) {
+			statement.setInt(1, studentId);
+			try (ResultSet rs = statement.executeQuery()) {
+				rs.next();
+				if (rs.getInt("area_count") != 2) {
+					return false;
+				}
+			}
+		}
+
+		// start with required and elective courses student has not passed
+		String coursesSql = "SELECT rc.course_id FROM requires_course rc WHERE rc.roadmap_id = ? "
+				+ "AND NOT EXISTS (SELECT 1 FROM completed cm WHERE cm.student_id = ? "
+				+ "AND cm.taken_and_passed = 1 AND cm.course_id = rc.course_id) "
+				+ "UNION "
+				+ "SELECT ec.course_id FROM elective_groups eg "
+				+ "JOIN elective_group_courses ec ON ec.group_id = eg.group_id WHERE eg.roadmap_id = ? "
+				+ "AND NOT EXISTS (SELECT 1 FROM completed cm WHERE cm.student_id = ? "
+				+ "AND cm.taken_and_passed = 1 AND cm.course_id = ec.course_id)";
+		List<Integer> coursesToVisit = new ArrayList<>();
+		Set<Integer> visited = new HashSet<>();
+		try (PreparedStatement statement = connection.prepareStatement(coursesSql)) {
+			statement.setInt(1, roadmapId);
+			statement.setInt(2, studentId);
+			statement.setInt(3, roadmapId);
+			statement.setInt(4, studentId);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					int courseId = rs.getInt("course_id");
+					coursesToVisit.add(courseId);
+					visited.add(courseId);
+				}
+			}
+		}
+		if (coursesToVisit.isEmpty()) {
+			return true;
+		}
+
+		// read unmet groups for unpassed courses, keep groups with no course option
+		String groupsSql = "SELECT pg.course_id, ct.course_id AS option_id, "
+				+ "EXISTS (SELECT 1 FROM group_accepts_category ga WHERE ga.group_id = pg.group_id) AS accepts_placement "
+				+ "FROM prerequisite_groups pg "
+				+ "LEFT JOIN counts_towards ct ON ct.group_id = pg.group_id "
+				+ "WHERE pg.catalog_year = (SELECT MAX(pg2.catalog_year) FROM prerequisite_groups pg2 "
+				+ "                         WHERE pg2.course_id = pg.course_id AND pg2.catalog_year <= ?) "
+				+ "AND NOT EXISTS (SELECT 1 FROM completed cm WHERE cm.student_id = ? "
+				+ "AND cm.taken_and_passed = 1 AND cm.course_id = pg.course_id) "
+				+ "AND NOT EXISTS (SELECT 1 FROM counts_towards met JOIN completed cm ON cm.course_id = met.course_id "
+				+ "WHERE met.group_id = pg.group_id AND cm.student_id = ? AND cm.taken_and_passed = 1)";
+		Set<Integer> placementGated = new HashSet<>();
+		Map<Integer, List<Integer>> prerequisiteOptions = new HashMap<>();
+		try (PreparedStatement statement = connection.prepareStatement(groupsSql)) {
+			statement.setInt(1, catalogYear);
+			statement.setInt(2, studentId);
+			statement.setInt(3, studentId);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					int courseId = rs.getInt("course_id");
+					if (rs.getBoolean("accepts_placement")) {
+						placementGated.add(courseId);
+					} else {
+						int optionId = rs.getInt("option_id");
+						if (!rs.wasNull()) {
+							if (!prerequisiteOptions.containsKey(courseId)) {
+								prerequisiteOptions.put(courseId, new ArrayList<>());
+							}
+							prerequisiteOptions.get(courseId).add(optionId);
+						}
+					}
+				}
+			}
+		}
+		// follow each course once, stop when an unmet group accepts placement
+		int i = 0;
+		while (i < coursesToVisit.size()) {
+			int courseId = coursesToVisit.get(i);
+			i++;
+			if (placementGated.contains(courseId)) {
+				return false;
+			}
+			List<Integer> options = prerequisiteOptions.get(courseId);
+			if (options != null) {
+				for (int optionId : options) {
+					if (!visited.contains(optionId)) {
+						visited.add(optionId);
+						coursesToVisit.add(optionId);
+					}
+				}
+			}
+		}
+		return true;
 	}
 
 	// lists every open group of every course, plan card and plan remove walk through these
