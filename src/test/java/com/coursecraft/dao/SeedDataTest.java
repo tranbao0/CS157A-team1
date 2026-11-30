@@ -79,28 +79,22 @@ class SeedDataTest {
 
 	// transcript GE rows, roadmap GE status, and plan GE picks need courses in every area.
 	// SJSU lists only two Area 1A courses (ENGL 1A, ENGL 1AS), every other area needs three.
-	// Engineering capstone courses count for UD3 and UD4 only as a sequence, so they are not counted.
+	// Engineering capstone courses have no area of their own, they count only as GE sequence.
 	@Test
 	void everyGeAreaHasEnoughCourses() throws IOException {
 		String seed = Files.readString(Path.of("sql", "seed.sql"));
-		Set<String> capstones = Set.of("CMPE 195A", "CMPE 195B", "ENGR 195A", "ENGR 195B");
 
 		Map<String, Integer> counts = new TreeMap<>();
-		Matcher areas = Pattern.compile("^\\s*\\('([^']+)',\\s*'[^']+'\\)", Pattern.MULTILINE)
+		Matcher areas = Pattern.compile("^\\s*\\('([^']+)',\\s*'[^']+',\\s*\\d+\\)", Pattern.MULTILINE)
 				.matcher(insertBlock(seed, "ge_areas"));
 		while (areas.find()) {
 			counts.put(areas.group(1), 0);
 		}
 		assertFalse(counts.isEmpty(), "no GE areas found in seed.sql");
 
-		// courses row starts (id, 'subject', 'number', and ends with ge_area_code, NULL or 'code'
-		Matcher courses = Pattern.compile(
-				"^\\s*\\(\\d+,\\s*'([^']+)',\\s*'([^']+)',.*,\\s*(?:NULL|'([^']+)')\\)[,;]", Pattern.MULTILINE)
-				.matcher(insertBlock(seed, "courses"));
-		while (courses.find()) {
-			String code = courses.group(1) + " " + courses.group(2);
-			String area = courses.group(3);
-			if (area != null && !capstones.contains(code)) {
+		Map<Integer, String> courseAreas = readCourseAreas(seed);
+		for (String area : courseAreas.values()) {
+			if (area != null) {
 				assertTrue(counts.containsKey(area), "course has unknown GE area: " + area);
 				counts.put(area, counts.get(area) + 1);
 			}
@@ -114,6 +108,35 @@ class SeedDataTest {
 			assertTrue(entry.getValue() >= needed,
 					"GE area " + entry.getKey() + " has " + entry.getValue() + " courses, needs " + needed);
 		}
+	}
+
+	// GE sequence course meets its areas only with rest of sequence, so it must have no GE area of its own
+	@Test
+	void geSequenceCoursesHaveNoAreaOfTheirOwn() throws IOException {
+		String seed = Files.readString(Path.of("sql", "seed.sql"));
+		Map<Integer, String> courseAreas = readCourseAreas(seed);
+
+		Matcher rows = Pattern.compile("\\((\\d+),\\s*(\\d+)\\)").matcher(insertBlock(seed, "ge_sequence_courses"));
+		int found = 0;
+		while (rows.find()) {
+			int courseId = Integer.parseInt(rows.group(2));
+			assertTrue(courseAreas.containsKey(courseId), "GE sequence lists unknown course " + courseId);
+			assertEquals(null, courseAreas.get(courseId), "GE sequence course " + courseId + " has its own GE area");
+			found++;
+		}
+		assertTrue(found > 0, "no GE sequence courses found in seed.sql");
+	}
+
+	// course ID -> ge_area_code (null for NULL), courses row starts (id, 'subject', 'number', and ends with area
+	private static Map<Integer, String> readCourseAreas(String seed) {
+		Map<Integer, String> areas = new TreeMap<>();
+		Matcher courses = Pattern.compile(
+				"^\\s*\\((\\d+),\\s*'[^']+',\\s*'[^']+',.*,\\s*(?:NULL|'([^']+)')\\)[,;]", Pattern.MULTILINE)
+				.matcher(insertBlock(seed, "courses"));
+		while (courses.find()) {
+			areas.put(Integer.parseInt(courses.group(1)), courses.group(2));
+		}
+		return areas;
 	}
 
 	// text of one INSERT INTO table statement, up to its closing semicolon

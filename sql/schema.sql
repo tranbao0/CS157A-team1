@@ -39,10 +39,13 @@ CREATE TABLE sessions (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One GE area, e.g. 1A Written Communication I.
+-- courses_needed: how many courses of this area meet it, Area 4 needs 2.
 CREATE TABLE ge_areas (
-  code VARCHAR(8),
-  name VARCHAR(120) NOT NULL,
-  PRIMARY KEY (code)
+  code           VARCHAR(8),
+  name           VARCHAR(120) NOT NULL,
+  courses_needed INT          NOT NULL DEFAULT 1,
+  PRIMARY KEY (code),
+  CHECK (courses_needed >= 1)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One catalog course. CS 157A is one row, many sections.
@@ -130,6 +133,42 @@ CREATE TABLE requires_ge_area (
   PRIMARY KEY (roadmap_id, ge_area_code),
   FOREIGN KEY (roadmap_id)   REFERENCES roadmaps (roadmap_id),
   FOREIGN KEY (ge_area_code) REFERENCES ge_areas (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One set of courses that meets GE areas only when every course in it is passed,
+-- and only for listed majors, e.g. CMPE senior design sequence meets UD3 and UD4 for CMPE and SE.
+-- Its courses keep ge_area_code NULL, since none meets an area alone.
+CREATE TABLE ge_sequences (
+  sequence_id INT,
+  name        VARCHAR(120) NOT NULL,
+  PRIMARY KEY (sequence_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One course of a GE sequence.
+CREATE TABLE ge_sequence_courses (
+  sequence_id INT NOT NULL,
+  course_id   INT NOT NULL,
+  PRIMARY KEY (sequence_id, course_id),
+  FOREIGN KEY (sequence_id) REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (course_id)   REFERENCES courses (course_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One GE area a completed sequence meets.
+CREATE TABLE ge_sequence_areas (
+  sequence_id  INT        NOT NULL,
+  ge_area_code VARCHAR(8) NOT NULL,
+  PRIMARY KEY (sequence_id, ge_area_code),
+  FOREIGN KEY (sequence_id)  REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (ge_area_code) REFERENCES ge_areas (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One major whose students get GE credit from a sequence.
+CREATE TABLE ge_sequence_majors (
+  sequence_id INT NOT NULL,
+  major_id    INT NOT NULL,
+  PRIMARY KEY (sequence_id, major_id),
+  FOREIGN KEY (sequence_id) REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (major_id)    REFERENCES majors (major_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One elective rule for a roadmap, e.g. "Major Electives (17 units)".

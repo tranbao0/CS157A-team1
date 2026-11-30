@@ -6,12 +6,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import com.coursecraft.model.GeSequence;
 import com.coursecraft.model.Major;
 import com.coursecraft.model.Roadmap;
 import com.coursecraft.model.RoadmapCourse;
 import com.coursecraft.model.RoadmapGeStatus;
+import com.coursecraft.service.GeAreaCredit;
 
 // SQL for roadmaps, majors, requires_course, requires_ge_area, and elective tables lives here
 public class RoadmapDao {
@@ -307,51 +311,71 @@ public class RoadmapDao {
 		return list;
 	}
 
-	// required GE areas for student's roadmap, checking completed courses, placements (M-I -> 2, W-I -> 1A), and 5C science lab
+	/*
+	 * Required GE areas for student's roadmap and how each is met, counted by GeAreaCredit like UD GE rule and plan
+	 * generation. In order: enough passed courses of area (Area 4 needs 2), placement (W-I -> 1A, M-I -> 2),
+	 * 4-unit 5A or 5B lab course for 5C, then completed GE sequence of student's major (CMPE/ENGR 195A/B for UD3, UD4).
+	 */
 	public List<RoadmapGeStatus> findGeAreasForStudent(Connection connection, int studentId) throws SQLException {
-		String sql = "SELECT ga.code, ga.name, "
-				+ "       COALESCE( "
-				+ "           (SELECT CONCAT(c.subject, ' ', c.course_number) "
-				+ "            FROM completed cp "
-				+ "            JOIN courses c ON c.course_id = cp.course_id "
-				+ "            WHERE cp.student_id = s.student_id "
-				+ "              AND cp.taken_and_passed = 1 "
-				+ "              AND c.ge_area_code = ga.code "
-				+ "            ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number LIMIT 1), "
-				+ "           (SELECT CONCAT('Placement (', sp.category_code, ')') "
-				+ "            FROM student_placements sp "
-				+ "            WHERE sp.student_id = s.student_id "
-				+ "              AND ((ga.code = '1A' AND sp.category_code = 'W-I') "
-				+ "                OR (ga.code = '2' AND sp.category_code = 'M-I')) "
-				+ "            LIMIT 1), "
-				+ "           (SELECT CONCAT(c.subject, ' ', c.course_number, ' (Lab)') "
-				+ "            FROM completed cp "
-				+ "            JOIN courses c ON c.course_id = cp.course_id "
-				+ "            WHERE ga.code = '5C' "
-				+ "              AND cp.student_id = s.student_id "
-				+ "              AND cp.taken_and_passed = 1 "
-				+ "              AND c.ge_area_code IN ('5A', '5B') "
-				+ "              AND c.units >= 4.0 "
-				+ "            ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number LIMIT 1) "
-				+ "       ) AS fulfilled_by, "
+		String areasSql = "SELECT ga.code, ga.name, ga.courses_needed, "
 				+ "       EXISTS (SELECT 1 FROM courses c WHERE c.ge_area_code = ga.code) AS has_courses "
 				+ "FROM students s "
 				+ "JOIN requires_ge_area rga ON rga.roadmap_id = s.roadmap_id "
 				+ "JOIN ge_areas ga ON ga.code = rga.ge_area_code "
 				+ "WHERE s.student_id = ? "
 				+ "ORDER BY ga.code";
+		// passed course ID -> code, in course code order so "Met by" names lowest code first
+		String passedSql = "SELECT c.course_id, CONCAT(c.subject, ' ', c.course_number) AS code "
+				+ "FROM completed cp JOIN courses c ON c.course_id = cp.course_id "
+				+ "WHERE cp.student_id = ? AND cp.taken_and_passed = 1 "
+				+ "ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number";
+		Map<Integer, String> passed = new LinkedHashMap<>();
+		try (PreparedStatement statement = connection.prepareStatement(passedSql)) {
+			statement.setInt(1, studentId);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					passed.put(rs.getInt("course_id"), rs.getString("code"));
+				}
+			}
+		}
+		GeAreaCredit credit = new GeRuleDao().loadCredit(connection, studentId);
+		Map<String, String> placements = new PlacementDao().findGeAreasMet(connection, studentId);
 
 		List<RoadmapGeStatus> areas = new ArrayList<>();
-		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+		try (PreparedStatement statement = connection.prepareStatement(areasSql)) {
 			statement.setInt(1, studentId);
 
 			try (ResultSet rs = statement.executeQuery()) {
 				while (rs.next()) {
-					areas.add(new RoadmapGeStatus(
-							rs.getString("code"),
-							rs.getString("name"),
-							rs.getString("fulfilled_by"),
-							rs.getBoolean("has_courses")));
+					String code = rs.getString("code");
+					int needed = rs.getInt("courses_needed");
+					List<String> direct = new ArrayList<>();
+					String lab = null;
+					for (Map.Entry<Integer, String> course : passed.entrySet()) {
+						if (code.equals(credit.areaOf(course.getKey()))) {
+							direct.add(course.getValue());
+						}
+						if (lab == null && code.equals("5C") && credit.isLabCourse(course.getKey())) {
+							lab = course.getValue() + " (Lab)";
+						}
+					}
+
+					String fulfilledBy = null;
+					List<String> partial = List.of();
+					GeSequence sequence = credit.findCompletedSequence(code, passed.keySet());
+					if (direct.size() >= needed) {
+						fulfilledBy = String.join(", ", direct.subList(0, needed));
+					} else if (placements.containsKey(code)) {
+						fulfilledBy = "Placement (" + placements.get(code) + ")";
+					} else if (lab != null) {
+						fulfilledBy = lab;
+					} else if (sequence != null) {
+						fulfilledBy = sequence.getName();
+					} else {
+						partial = direct;
+					}
+					areas.add(new RoadmapGeStatus(code, rs.getString("name"), fulfilledBy,
+							rs.getBoolean("has_courses"), needed, partial));
 				}
 			}
 		}

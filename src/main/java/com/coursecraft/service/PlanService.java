@@ -4,6 +4,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CompletedDao;
@@ -174,19 +177,49 @@ public class PlanService {
 		Course course = new CourseDao().find(connection, entry.getCourseId());
 		SessionInfo session = new SessionDao().find(connection, entry.getSessionId());
 
-		List<String> dependents = new PrerequisiteCheck().findDependents(connection, studentId, entry.getCourseId(),
-				catalogYear);
-		if (!dependents.isEmpty()) {
-			// one course "needs" and gets named again, several courses "need" and get "those courses"
-			String list = String.join(", ", dependents);
-			if (dependents.size() == 1) {
-				return new PlanRemoveResult(409, list + " needs " + course.getCode() + ". Remove " + list + " first.");
-			}
-			return new PlanRemoveResult(409, list + " need " + course.getCode() + ". Remove those courses first.");
+		PrerequisiteCheck check = new PrerequisiteCheck();
+		List<String> dependents = check.findDependents(connection, studentId, entry.getCourseId(), catalogYear);
+		// UD GE courses that count on removed course for units or GE credit, it is not their named prerequisite
+		Map<String, UpperDivisionGeRule.Loss> udLosses = check.findUdLosses(connection, studentId,
+				entry.getCourseId());
+		if (!dependents.isEmpty() || !udLosses.isEmpty()) {
+			return new PlanRemoveResult(409, removeRefusal(course.getCode(), dependents, udLosses));
 		}
 
 		planEntryDao.delete(connection, studentId, planEntryId);
 		return new PlanRemoveResult(200, course.getCode() + " removed from " + session.getLabel() + ".");
+	}
+
+	/*
+	   Refusal for plan remove, like "CS 160 needs CS 151. Without METR 10, METR 112 would fall below the
+	   60 units of upper division standing it needs. Remove those courses first."
+	   Named prerequisites say "needs", UD GE losses say what falls short, so units never read like a prerequisite.
+	 */
+	static String removeRefusal(String removedCode, List<String> dependents,
+			Map<String, UpperDivisionGeRule.Loss> udLosses) {
+		List<String> sentences = new ArrayList<>();
+		// TreeSet keeps each course once in course number order, a course can be in both lists
+		Set<String> affected = new TreeSet<>(new CourseCodeOrder());
+		if (!dependents.isEmpty()) {
+			// one course "needs", several courses "need"
+			String list = String.join(", ", dependents);
+			if (dependents.size() == 1) {
+				sentences.add(list + " needs " + removedCode + ".");
+			} else {
+				sentences.add(list + " need " + removedCode + ".");
+			}
+			affected.addAll(dependents);
+		}
+		for (Map.Entry<String, UpperDivisionGeRule.Loss> loss : udLosses.entrySet()) {
+			sentences.add("Without " + removedCode + ", " + loss.getKey() + " " + loss.getValue().describe() + ".");
+			affected.add(loss.getKey());
+		}
+		if (affected.size() == 1) {
+			sentences.add("Remove " + affected.iterator().next() + " first.");
+		} else {
+			sentences.add("Remove those courses first.");
+		}
+		return String.join(" ", sentences);
 	}
 
 	/*

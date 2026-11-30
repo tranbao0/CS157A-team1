@@ -56,21 +56,22 @@ INSERT INTO sessions (session_id, term_id, name, start_date, end_date) VALUES
   (18, 16, 'Regular',          '2030-01-23', '2030-05-20');
 
 -- Core GE areas, then upper division (UD) SJSU Studies areas.
-INSERT INTO ge_areas (code, name) VALUES
-  ('1A',    'Written Communication I'),
-  ('1B',    'Critical Thinking and Writing'),
-  ('1C',    'Oral Communication'),
-  ('2',     'Mathematical Concepts and Quantitative Reasoning'),
-  ('3A',    'Arts'),
-  ('3B',    'Humanities'),
-  ('4',     'Social and Behavioral Sciences'),
-  ('5A',    'Physical Science'),
-  ('5B',    'Life Science'),
-  ('5C',    'Laboratory'),
-  ('6',     'Ethnic Studies'),
-  ('UD2/5', 'Earth, Environment, and Sustainability'),
-  ('UD3',   'Cultures and Global Understanding'),
-  ('UD4',   'Self, Society, and Equality in the U.S.');
+-- Area 4 needs two courses (6 units), every other area needs one.
+INSERT INTO ge_areas (code, name, courses_needed) VALUES
+  ('1A',    'Written Communication I',                          1),
+  ('1B',    'Critical Thinking and Writing',                    1),
+  ('1C',    'Oral Communication',                               1),
+  ('2',     'Mathematical Concepts and Quantitative Reasoning', 1),
+  ('3A',    'Arts',                                             1),
+  ('3B',    'Humanities',                                       1),
+  ('4',     'Social and Behavioral Sciences',                   2),
+  ('5A',    'Physical Science',                                 1),
+  ('5B',    'Life Science',                                     1),
+  ('5C',    'Laboratory',                                       1),
+  ('6',     'Ethnic Studies',                                   1),
+  ('UD2/5', 'Earth, Environment, and Sustainability',           1),
+  ('UD3',   'Cultures and Global Understanding',                1),
+  ('UD4',   'Self, Society, and Equality in the U.S.',          1);
 
 INSERT INTO courses (course_id, subject, course_number, title, units, description, ge_area_code) VALUES
   (1,  'CS',   '46A',  'Introduction to Programming',                     4.0, 'Basic programming in Java. Variables, control flow, methods, arrays and simple classes.', NULL),
@@ -123,10 +124,11 @@ INSERT INTO courses (course_id, subject, course_number, title, units, descriptio
   (47, 'CMPE', '165',  'Software Engineering Process Management',        3.0, 'Planning, estimating and managing software projects.', NULL),
   (48, 'CMPE', '172',  'Enterprise Software Platforms',                  3.0, 'Building and running large scale web and enterprise systems.', NULL),
   (49, 'CMPE', '187',  'Software Quality Engineering',                   3.0, 'Software testing methods and quality assurance.', NULL),
-  (50, 'CMPE', '195A', 'Senior Design Project I',                        2.0, 'First half of year-long team capstone project.', 'UD4'),
-  (51, 'ENGR', '195A', 'Global and Social Issues in Engineering',        1.0, 'Social and global side of engineering, taken with capstone.', 'UD4'),
-  (52, 'CMPE', '195B', 'Senior Design Project II',                       3.0, 'Second half of year-long team capstone project.', 'UD3'),
-  (53, 'ENGR', '195B', 'Global and Social Issues in Engineering',        1.0, 'Second part of engineering and society seminar.', 'UD3'),
+  -- CMPE 195A/B and ENGR 195A/B meet UD3 and UD4 only all four together, see ge_sequences
+  (50, 'CMPE', '195A', 'Senior Design Project I',                        2.0, 'First half of year-long team capstone project.', NULL),
+  (51, 'ENGR', '195A', 'Global and Social Issues in Engineering',        1.0, 'Social and global side of engineering, taken with capstone.', NULL),
+  (52, 'CMPE', '195B', 'Senior Design Project II',                       3.0, 'Second half of year-long team capstone project.', NULL),
+  (53, 'ENGR', '195B', 'Global and Social Issues in Engineering',        1.0, 'Second part of engineering and society seminar.', NULL),
   (54, 'ISE',  '164',  'Computer and Human Interaction',                 3.0, 'Designing and testing user interfaces around human needs.', NULL),
   (55, 'CS',   '156',  'Introduction to Artificial Intelligence',        3.0, 'Search, reasoning and learning methods in AI.', NULL),
   (56, 'CS',   '122',  'Advanced Programming with Python',               3.0, 'Python for data handling, scripting and larger programs.', NULL),
@@ -163,8 +165,7 @@ INSERT INTO courses (course_id, subject, course_number, title, units, descriptio
   (83, 'METR', '112',  'Global Climate Changes',                         3.0, NULL, 'UD2/5'),
   (84, 'CMPE', '198',  'Technology and Civilization',                    3.0, NULL, 'UD3'),
   (85, 'PHIL', '186',  'Professional and Business Ethics',               3.0, NULL, 'UD4'),
-  -- CMPE 195A/B and ENGR 195A/B count for UD3 and UD4 only as engineering capstone sequence,
-  -- so UD3 and UD4 each get third course that counts alone
+  -- third course for UD3 and UD4, CMPE/ENGR 195A/B count only as sequence (see ge_sequences)
   (86, 'ANTH', '115',  'The Emerging Global Culture',                    3.0, NULL, 'UD3'),
   (87, 'SOCI', '162',  'Race and Ethnic Relations',                      3.0, NULL, 'UD4');
 
@@ -422,6 +423,20 @@ INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES
   (8, '1A'), (8, '1B'), (8, '1C'), (8, '5A'), (8, '5B'), (8, '5C'),
   (11, '1A'), (11, '1C'), (11, '2'), (11, '4');
 
+-- SJSU 2025-2026 catalog: CMPE 195A, CMPE 195B, ENGR 195A and ENGR 195B meet UD3 and UD4
+-- only when all four are taken as part of CMPE major sequence. Majors 2 = SE-BS, 3 = CMPE-BS.
+INSERT INTO ge_sequences (sequence_id, name) VALUES
+  (1, 'CMPE senior design sequence');
+
+INSERT INTO ge_sequence_courses (sequence_id, course_id) VALUES
+  (1, 50), (1, 51), (1, 52), (1, 53);
+
+INSERT INTO ge_sequence_areas (sequence_id, ge_area_code) VALUES
+  (1, 'UD3'), (1, 'UD4');
+
+INSERT INTO ge_sequence_majors (sequence_id, major_id) VALUES
+  (1, 2), (1, 3);
+
 INSERT INTO elective_groups (group_id, roadmap_id, name, min_units, min_courses) VALUES
   (1, 2, 'Major Electives', 17.0, NULL),
   (2, 2, 'Math/Stats Elective', NULL, 1),
@@ -487,7 +502,10 @@ INSERT INTO students (student_id, email, password_hash, roadmap_id, expected_gra
   -- demo freshmen have full 4-year plans (Fall 2026 to Spring 2030), see plan_entries
   (13, 'cs.roadmap@example.com',     '$2a$10$/9nStATbvuVAWddGy9tF8uoCs/6amPY47XAD8so8nDZ5W93SSCpH6', 2,    16, 85, DEFAULT),
   (14, 'se.roadmap@example.com',     '$2a$10$wozJrwLJBU2rTPU78RZtj.u2lW84oVgLwZa/yIjRymO0AngkSImMa', 4,    16, 90, DEFAULT),
-  (15, 'admin@example.com',          '$2a$10$v9fa5N.4o/f6sruvICbqGe6BYof/nOFfv7I7a8/lfgAM8AEbCK48i', NULL, NULL, NULL, 1);
+  (15, 'admin@example.com',          '$2a$10$v9fa5N.4o/f6sruvICbqGe6BYof/nOFfv7I7a8/lfgAM8AEbCK48i', NULL, NULL, NULL, 1),
+  -- CS junior with all core GE done and 61 units passed, so UD GE courses can be planned right away.
+  -- Taylor (52 units, core GE not done) still shows the UD GE refusal.
+  (16, 'ud.ready@example.com',       '$2a$10$5dkY2rO/g6YT4frVhysuFOBbZxt8q1PumerbP6hZPxoC2BOQF5Xva', 2,    12, NULL, DEFAULT);
 
 -- Demo freshmen got placement from high school record. Sam placed low and took MATH 19 first.
 -- Other sample students have no placement on file yet.
@@ -679,7 +697,13 @@ INSERT INTO completed (student_id, course_id, taken_and_passed) VALUES
   -- Avery
   (11, 22, 1),
   -- Quinn
-  (12, 25, 1), (12, 15, 1);
+  (12, 25, 1), (12, 15, 1),
+  -- UD-ready junior: core GE 1A ENGL 1A, 1B PHIL 57, 1C COMM 20, 2 MATH 30, 3A MUSC 10A, 3B PHIL 10,
+  -- 4 HIST 15 + POLS 15, 5A/5C PHYS 50, 5B BIOL 10, 6 AAS 1, with MATH 31 (38 units),
+  -- plus CS 46A, 46B, 47, 146, 151, MATH 42 and MATH 32 (23 units) = 61 units
+  (16, 22, 1), (16, 24, 1), (16, 23, 1), (16, 15, 1), (16, 16, 1), (16, 31, 1), (16, 32, 1),
+  (16, 26, 1), (16, 59, 1), (16, 20, 1), (16, 25, 1), (16, 27, 1),
+  (16, 1, 1), (16, 2, 1), (16, 19, 1), (16, 3, 1), (16, 6, 1), (16, 8, 1), (16, 17, 1);
 
 -- Session 10 = Winter 2027, 11 = Spring 2027, 12 = Fall 2027,
 -- 13 = Spring 2028, 14 = Summer 2027 S1.

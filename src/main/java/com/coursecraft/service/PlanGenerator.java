@@ -22,6 +22,7 @@ import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.RoadmapDao;
 import com.coursecraft.dao.SessionDao;
 import com.coursecraft.dao.StudentDao;
+import com.coursecraft.model.GeSequence;
 import com.coursecraft.model.GeneratedPlan;
 import com.coursecraft.model.PlannedCourse;
 import com.coursecraft.model.PrerequisiteGroup;
@@ -55,12 +56,14 @@ public class PlanGenerator {
 		for (TranscriptCourse course : new CourseDao().findForTranscript(connection, studentId)) {
 			catalog.put(course.getCourseId(), course);
 		}
-		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
+		GeRuleDao geRules = new GeRuleDao();
+		UpperDivisionGeRule udRule = geRules.load(connection, studentId);
 		GeneratedPlan plan = mapCourses(courses, sessions, new PlanEntryDao().findForStudent(connection, studentId),
 				prerequisites.findOpenGroups(connection, studentId, year), prerequisites.findPlacementOptions(connection),
 				udRule, catalog, new BottleneckScoreDao().findNewestRisks(connection),
 				roadmap.findGeAreasForStudent(connection, studentId),
-				new GePickDao().findOtherMajorCourseIds(connection, studentId));
+				new GePickDao().findOtherMajorCourseIds(connection, studentId),
+				geRules.findSequencesForStudent(connection, studentId));
 		StudentProfile profile = new StudentDao().findProfile(connection, studentId);
 		Integer gradTermId = profile.getGradTermId();
 		for (ProposedTerm term : plan.getTerms()) {
@@ -92,6 +95,15 @@ public class PlanGenerator {
 			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
 			List<RoadmapGeStatus> geAreas, Set<Integer> otherMajorCourseIds) {
+		return mapCourses(courses, sessions, saved, groups, placements, udRule, catalog, risks, geAreas,
+				otherMajorCourseIds, List.of());
+	}
+
+	// sequences: GE sequences of student's major, completed one covers its areas (CMPE/ENGR 195A/B for UD3, UD4)
+	static GeneratedPlan mapCourses(List<RoadmapCourse> courses, List<SessionInfo> sessions,
+			List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
+			UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks,
+			List<RoadmapGeStatus> geAreas, Set<Integer> otherMajorCourseIds, List<GeSequence> sequences) {
 		GeneratedPlan plan = new GeneratedPlan();
 		List<RoadmapCourse> pending = findMissing(courses);
 		pending.sort(new RoadmapOrder());
@@ -126,7 +138,7 @@ public class PlanGenerator {
 		}
 		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
 		finishPlacement(plan, result, earliest, saved.size(), geAreas, sessions, groups, placements, udRule, catalog, risks,
-				otherMajorCourseIds);
+				otherMajorCourseIds, sequences);
 		Comparator<ProposedEntry> displayOrder = new ProposedEntryOrder();
 		for (Map.Entry<Integer, List<ProposedEntry>> group : result.entries.entrySet()) {
 			SessionInfo session = sessions.get(group.getKey());
@@ -146,22 +158,30 @@ public class PlanGenerator {
 	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest, int savedCount,
 			List<RoadmapGeStatus> geAreas, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog,
-			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds) {
-		Set<String> covered = new HashSet<>();
+			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds, List<GeSequence> sequences) {
+		GeAreaCredit credit = creditFor(catalog, geAreas, sequences);
+		Set<Integer> passedIds = new HashSet<>();
+		for (TranscriptCourse course : catalog.values()) {
+			if (course.isPassed()) {
+				passedIds.add(course.getCourseId());
+			}
+		}
+		Set<Integer> plannedIds = new HashSet<>();
 		for (PlannedCourse row : result.planned) {
-			coverGeAreas(covered, catalog.get(row.getCourseId()));
+			plannedIds.add(row.getCourseId());
 		}
 		Set<Integer> roadmapIds = new HashSet<>();
-		Set<String> reserved = new HashSet<>();
 		for (RoadmapCourse course : result.pending) {
 			roadmapIds.add(course.getCourseId());
-			coverGeAreas(reserved, catalog.get(course.getCourseId()));
 		}
+
+		// area code -> courses still to pick (Area 4 can need 2), counting passed, planned and waiting roadmap courses
+		Map<String, Integer> remaining = new HashMap<>();
+		countRemaining(remaining, credit, geAreas, passedIds, result);
 		Map<String, List<TranscriptCourse>> optionsByArea = new TreeMap<>();
-		for (RoadmapGeStatus area : geAreas) {
-			String code = area.getCode();
-			if (!area.isFulfilled() && !covered.contains(code) && !reserved.contains(code)) {
-				optionsByArea.put(code, new ArrayList<>());
+		for (Map.Entry<String, Integer> area : remaining.entrySet()) {
+			if (area.getValue() > 0) {
+				optionsByArea.put(area.getKey(), new ArrayList<>());
 			}
 		}
 		for (TranscriptCourse course : catalog.values()) {
@@ -169,7 +189,8 @@ public class PlanGenerator {
 				continue;
 			}
 			List<TranscriptCourse> options = optionsByArea.get(course.getGeAreaCode());
-			if (options != null && !course.isPassed() && !roadmapIds.contains(course.getCourseId())) {
+			if (options != null && !course.isPassed() && !roadmapIds.contains(course.getCourseId())
+					&& !plannedIds.contains(course.getCourseId())) {
 				options.add(course);
 			}
 		}
@@ -177,11 +198,12 @@ public class PlanGenerator {
 		for (List<TranscriptCourse> options : optionsByArea.values()) {
 			options.sort(order);
 		}
+		// pick key is area code, space, course code ("4 HIST 15"), so an area can hold two picks
 		TreeMap<String, PlannedCourse> picks = new TreeMap<>();
 		Map<String, Integer> firstPickTerm = new HashMap<>();
 		int maxRounds = Math.max(1, sessions.size() * optionsByArea.size());
 		for (int round = 0; ; round++) {
-			boolean picked = pickOpenAreas(result, optionsByArea, covered, picks, firstPickTerm,
+			boolean picked = pickOpenAreas(result, optionsByArea, remaining, credit, picks, firstPickTerm,
 					sessions, groups, placements, udRule);
 			int previousWaiting = result.pending.size();
 			int waitingCount;
@@ -202,10 +224,8 @@ public class PlanGenerator {
 			if (round >= maxRounds) {
 				throw new IllegalStateException("GE placement did not settle.");
 			}
-			covered.clear();
-			for (PlannedCourse row : result.planned) {
-				coverGeAreas(covered, catalog.get(row.getCourseId()));
-			}
+			// a pick moved out for a required course opens its area again
+			countRemaining(remaining, credit, geAreas, passedIds, result);
 		}
 
 		for (RoadmapCourse course : result.pending) {
@@ -219,11 +239,24 @@ public class PlanGenerator {
 			plan.getUnplaced().add(new UnplacedCourse(course.getCourseId(), course.getCode(),
 					Double.parseDouble(course.getUnits()), reason));
 		}
+		Set<Integer> placedIds = new HashSet<>();
+		for (PlannedCourse row : result.planned) {
+			placedIds.add(row.getCourseId());
+		}
 		for (Map.Entry<String, List<TranscriptCourse>> area : optionsByArea.entrySet()) {
-			if (covered.contains(area.getKey()) || area.getValue().isEmpty()) {
+			if (remaining.get(area.getKey()) <= 0) {
 				continue;
 			}
-			TranscriptCourse top = area.getValue().get(0);
+			// best option not placed yet, Area 4 may already have one of its two
+			TranscriptCourse top = null;
+			for (TranscriptCourse option : area.getValue()) {
+				if (top == null && !placedIds.contains(option.getCourseId())) {
+					top = option;
+				}
+			}
+			if (top == null) {
+				continue;
+			}
 			String reason = top.getCode() + " has no term available yet.";
 			if (!sessions.isEmpty()) {
 				reason = finalUnplacedReason(top.getCourseId(), sessions.get(sessions.size() - 1),
@@ -280,8 +313,8 @@ public class PlanGenerator {
 		if (!hasRoom(units, term, trial)) {
 			return false;
 		}
-		for (String area : removed) {
-			PlannedCourse row = picks.remove(area);
+		for (String key : removed) {
+			PlannedCourse row = picks.remove(key);
 			result.planned.remove(row);
 			List<ProposedEntry> entries = result.entries.get(index);
 			for (int i = 0; i < entries.size(); i++) {
@@ -290,21 +323,26 @@ public class PlanGenerator {
 					break;
 				}
 			}
-			firstPickTerm.put(area, index + 1);
+			// key is "area course", like "4 HIST 15", so area code is everything before first space
+			firstPickTerm.put(key.substring(0, key.indexOf(' ')), index + 1);
 		}
 		return true;
 	}
 
+	// picks options in order until each area has its courses (Area 4 needs 2), one pick per course
 	private static boolean pickOpenAreas(Placement result, Map<String, List<TranscriptCourse>> optionsByArea,
-			Set<String> covered, Map<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm,
-			List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
+			Map<String, Integer> remaining, GeAreaCredit credit, Map<String, PlannedCourse> picks,
+			Map<String, Integer> firstPickTerm, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
 		boolean picked = false;
 		for (Map.Entry<String, List<TranscriptCourse>> area : optionsByArea.entrySet()) {
-			if (covered.contains(area.getKey())) {
-				continue;
-			}
 			for (TranscriptCourse course : area.getValue()) {
+				if (remaining.get(area.getKey()) <= 0) {
+					break;
+				}
+				if (isPlanned(result.planned, course.getCourseId())) {
+					continue;
+				}
 				int index = findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()),
 						firstPickTerm.getOrDefault(area.getKey(), 0),
 						sessions, result.planned, groups, placements, udRule);
@@ -313,14 +351,70 @@ public class PlanGenerator {
 							course.getUnits(), sessions.get(index));
 					result.planned.add(row);
 					addProposal(result.entries, index, sessions, row, true);
-					picks.put(area.getKey(), row);
+					picks.put(area.getKey() + " " + course.getCode(), row);
 					picked = true;
-					coverGeAreas(covered, course);
-					break;
+					countPick(remaining, credit, course.getCourseId());
 				}
 			}
 		}
 		return picked;
+	}
+
+	private static boolean isPlanned(List<PlannedCourse> planned, int courseId) {
+		for (PlannedCourse row : planned) {
+			if (row.getCourseId() == courseId) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// one less course to pick for picked course's area, and for 5C too when it is 4-unit 5A or 5B course
+	private static void countPick(Map<String, Integer> remaining, GeAreaCredit credit, int courseId) {
+		String area = credit.areaOf(courseId);
+		if (area != null && remaining.containsKey(area)) {
+			remaining.put(area, remaining.get(area) - 1);
+		}
+		if (credit.isLabCourse(courseId) && remaining.containsKey("5C")) {
+			remaining.put("5C", remaining.get("5C") - 1);
+		}
+	}
+
+	// courses still to pick for each unmet area, from passed courses, every plan row and waiting roadmap courses
+	private static void countRemaining(Map<String, Integer> remaining, GeAreaCredit credit,
+			List<RoadmapGeStatus> geAreas, Set<Integer> passedIds, Placement result) {
+		Set<Integer> counted = new HashSet<>(passedIds);
+		for (PlannedCourse row : result.planned) {
+			counted.add(row.getCourseId());
+		}
+		for (RoadmapCourse course : result.pending) {
+			counted.add(course.getCourseId());
+		}
+		Map<String, Integer> counts = credit.countAreas(counted);
+		remaining.clear();
+		for (RoadmapGeStatus area : geAreas) {
+			if (!area.isFulfilled()) {
+				remaining.put(area.getCode(), credit.remaining(area.getCode(), counts));
+			}
+		}
+	}
+
+	// same counting as GE audit and UD GE rule, built from catalog rows plan generation already holds
+	private static GeAreaCredit creditFor(Map<Integer, TranscriptCourse> catalog, List<RoadmapGeStatus> geAreas,
+			List<GeSequence> sequences) {
+		Map<Integer, String> areas = new HashMap<>();
+		Map<Integer, Double> units = new HashMap<>();
+		for (TranscriptCourse course : catalog.values()) {
+			if (course.getGeAreaCode() != null) {
+				areas.put(course.getCourseId(), course.getGeAreaCode());
+			}
+			units.put(course.getCourseId(), Double.parseDouble(course.getUnits()));
+		}
+		Map<String, Integer> needed = new HashMap<>();
+		for (RoadmapGeStatus area : geAreas) {
+			needed.put(area.getCode(), area.getCoursesNeeded());
+		}
+		return new GeAreaCredit(areas, units, needed, sequences);
 	}
 
 	private static String finalUnplacedReason(int courseId, SessionInfo lastTerm, List<PrerequisiteGroup> groups,
@@ -334,17 +428,6 @@ public class PlanGenerator {
 		}
 		return "No room under " + UnitRules.format(UnitRules.NORMAL_LIMIT) + " units by "
 				+ lastTerm.getTermLabel() + ".";
-	}
-
-	private static void coverGeAreas(Set<String> covered, TranscriptCourse course) {
-		if (course == null || course.getGeAreaCode() == null) {
-			return;
-		}
-		String area = course.getGeAreaCode();
-		covered.add(area);
-		if (("5A".equals(area) || "5B".equals(area)) && Double.parseDouble(course.getUnits()) >= 4) {
-			covered.add("5C");
-		}
 	}
 
 	private static void moveHighRiskEarlier(Placement result, List<SessionInfo> sessions, int savedCount,
