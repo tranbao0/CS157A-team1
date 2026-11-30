@@ -60,11 +60,16 @@ public class RoadmapGeStatus {
 		return partialCodes;
 	}
 
-	// "1 of 2 courses (HIST 15)" for area started but not met, empty otherwise
+	// unmet area that needs more than one course shows its count from the start: "0 of 2 courses",
+	// then "1 of 2 courses (HIST 15)". Empty for met areas, and for one-course areas still not started.
 	public String getProgressText() {
-		if (isFulfilled() || partialCodes.isEmpty()) {
+		if (isFulfilled() || (coursesNeeded <= 1 && partialCodes.isEmpty())) {
 			return "";
 		}
-		return partialCodes.size() + " of " + coursesNeeded + " courses (" + String.join(", ", partialCodes) + ")";
+		String text = partialCodes.size() + " of " + coursesNeeded + " courses";
+		if (!partialCodes.isEmpty()) {
+			text = text + " (" + String.join(", ", partialCodes) + ")";
+		}
+		return text;
 	}
 }
