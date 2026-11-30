@@ -1,9 +1,7 @@
-<%-- decorative art behind catalog's right column, sits inside sticky rail so it travels with search and cards --%>
+<%-- Decorative art inside the sticky catalog rail. --%>
 <%--
-  Blue disc with two rings rises over search like sun, glass cards frost rest of it.
-  Box starts 128px above stack (art y 128 = search top) and ends long before stack bottom, so it never adds scroll.
-  Stars and drifting dots stay in open space above search, away from card edges, so none reads as smudge.
-  That space hides under glass header at page top, so they show only once header slides away (app.css section 17).
+  The disc and rings extend above the card. The glass card softens the art behind it.
+  Stars and dots show above the card when the header slides away.
 --%>
 <svg class="rail-art" viewBox="0 0 404 400" aria-hidden="true" focusable="false">
   <defs>

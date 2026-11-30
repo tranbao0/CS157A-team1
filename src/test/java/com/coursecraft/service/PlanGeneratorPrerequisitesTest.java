@@ -273,44 +273,40 @@ class PlanGeneratorPrerequisitesTest {
 				requiredIds.add(course.getCourseId());
 			}
 		}
-		Set<String> reserved = new HashSet<>();
+		// GE counting is GeAreaCredit's (own unit tests): Area 4 needs 2 courses, GE sequence counts only when complete
+		GeAreaCredit credit = new GeRuleDao().loadCredit(connection, studentId);
+		Set<Integer> takenIds = new HashSet<>(plannedIds);
+		Set<Integer> reservedIds = new HashSet<>();
 		for (TranscriptCourse course : catalog) {
+			if (course.isPassed()) {
+				takenIds.add(course.getCourseId());
+			}
 			if (requiredIds.contains(course.getCourseId()) && unplacedIds.contains(course.getCourseId())) {
-				reserved.addAll(coveredAreas(course));
+				reservedIds.add(course.getCourseId());
 			}
 		}
 		Map<Integer, String> risks = new BottleneckScoreDao().findNewestRisks(connection);
-		Set<String> covered = new HashSet<>();
 		for (TranscriptCourse course : catalog) {
 			if (!course.isPassed() && !plannedIds.contains(course.getCourseId())) {
 				continue;
 			}
-			Set<String> areas = coveredAreas(course);
-			covered.addAll(areas);
 			if (suggestedIds.contains(course.getCourseId())) {
 				if (course.getGeAreaCode() != null && excludedIds.contains(course.getCourseId())) {
 					failures.add("Student " + studentId + ", area " + course.getGeAreaCode() + ": "
 							+ course.getCode() + " belongs to another major");
 				}
-				for (String area : areas) {
-					if (reserved.contains(area)) {
+				// pick is extra when its area is met by passed, planned and unplaced roadmap courses without it
+				Set<Integer> without = new HashSet<>(takenIds);
+				without.addAll(reservedIds);
+				without.remove(course.getCourseId());
+				Map<String, Integer> counts = credit.countAreas(without);
+				for (String area : coveredAreas(course)) {
+					if (credit.remaining(area, counts) == 0) {
 						failures.add("Student " + studentId + ", area " + area + ": "
-								+ course.getCode() + " overlaps an unplaced roadmap course");
+								+ course.getCode() + " is extra, area is met without it");
 					}
 				}
 				checkPlacementOnlyPick(studentId, course, catalog, requiredIds, groups, placements, failures);
-				for (TranscriptCourse other : catalog) {
-					if (other.getCourseId() == course.getCourseId()
-							|| (!other.isPassed() && !plannedIds.contains(other.getCourseId()))) {
-						continue;
-					}
-					for (String area : coveredAreas(other)) {
-						if (areas.contains(area)) {
-							failures.add("Student " + studentId + ", area " + area + ": "
-									+ course.getCode() + " overlaps " + other.getCode());
-						}
-					}
-				}
 			}
 			Pattern code = Pattern.compile("\\b" + Pattern.quote(course.getCode()) + "\\b");
 			for (UnplacedCourse row : plan.getUnplaced()) {
@@ -321,14 +317,19 @@ class PlanGeneratorPrerequisitesTest {
 			}
 		}
 		CourseCodeOrder order = new CourseCodeOrder();
+		Set<Integer> allIds = new HashSet<>(takenIds);
+		allIds.addAll(reservedIds);
+		Map<String, Integer> allCounts = credit.countAreas(allIds);
 		for (RoadmapGeStatus area : roadmap.findGeAreasForStudent(connection, studentId)) {
 			String code = area.getCode();
-			if (area.isFulfilled() || covered.contains(code) || reserved.contains(code)) {
+			if (area.isFulfilled() || credit.remaining(code, allCounts) == 0) {
 				continue;
 			}
+			// still open area must get its best option not taken yet, or name it as unplaced
 			TranscriptCourse top = null;
 			for (TranscriptCourse course : catalog) {
 				if (!code.equals(course.getGeAreaCode()) || course.isPassed()
+						|| plannedIds.contains(course.getCourseId())
 						|| excludedIds.contains(course.getCourseId())) {
 					continue;
 				}

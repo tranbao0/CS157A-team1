@@ -1,6 +1,14 @@
 (function () {
   'use strict';
 
+  var emptyMessages = {
+    noMajor: ['Choose your major on ', ' to generate a plan.'],
+    partialRoadmap: ['CourseCraft does not have your major\'s full roadmap yet. Add courses from the catalog, or change your major on ', ' if you picked the wrong one.'],
+    nothingLeft: ['Every course on your roadmap is already completed or in My plan.']
+  };
+  var defaultEmptyMessage = 'No courses to add yet.';
+  var profileLinkText = 'Profile';
+
   var form = document.getElementById('plan-generate');
   var status = document.getElementById('plan-preview-status');
   var results = document.getElementById('plan-terms');
@@ -209,6 +217,20 @@
     results.insertBefore(section, results.firstChild);
   }
 
+  function showEmptyReason(reason) {
+    if (!Object.hasOwn(emptyMessages, reason)) {
+      status.textContent = defaultEmptyMessage;
+      return;
+    }
+    var message = emptyMessages[reason];
+    status.textContent = message[0];
+    if (message.length > 1) {
+      var link = element('a', 'course-link', profileLinkText);
+      link.href = form.dataset.profileUrl;
+      status.append(link, message[1]);
+    }
+  }
+
   function showPreview(data) {
     var hasWarnings = data.warnings && data.warnings.length > 0;
     if (hasWarnings) {
@@ -227,10 +249,11 @@
       showUnplaced(data.unplaced);
     }
     if (data.terms.length === 0 && data.unplaced.length === 0) {
+      // warning-only preview points to the warning, otherwise server's empty reason says why nothing was added
       if (hasWarnings) {
         status.textContent = 'No courses to add. Check your saved plan below.';
       } else {
-        status.textContent = 'No courses to add yet.';
+        showEmptyReason(data.emptyReason);
       }
     }
     // Cancel shows for any preview, warning-only one too, Save only when there is something to save

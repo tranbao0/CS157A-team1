@@ -72,6 +72,14 @@
 
 	boolean openOnly = "1".equals(request.getParameter("open"));
     boolean completedTab = "completed".equals(request.getParameter("rail"));
+    String railValue = "plan";
+    if (completedTab) {
+        railValue = "completed";
+    }
+    String openValue = "0";
+    if (openOnly) {
+        openValue = "1";
+    }
 
 	String loadError = null;
 	// terms not over yet that have active section, in time order, first one is default
@@ -213,30 +221,40 @@
 
 	<div class="pagehead">
 		<div class="pagehead__text">
-			<h1 class="pagehead__title"><% if (termId != 0) { %><span class="pagehead__term"><%= esc(termLabel) %></span> course catalog<% } else { %>Course catalog<% } %></h1>
+			<h1 id="catalog-title" data-term="<%= termId %>" class="pagehead__title"><% if (termId != 0) { %><span class="pagehead__term"><%= esc(termLabel) %></span> course catalog<% } else { %>Course catalog<% } %></h1>
 			<%-- TODO: show scrape date --%>
-			<p class="pagehead__meta"><%= rows.size() %> sections &middot; sample data</p>
-            <% if (termId != 0) { %><p class="pagehead__meta">Planning for <strong><%= esc(termLabel) %></strong>. + Plan adds the course's listed session in this term.</p><% } %>
+			<p id="catalog-count" class="pagehead__meta" aria-live="polite"><%= rows.size() %> section<% if (rows.size() != 1) { %>s<% } %> &middot; sample data</p>
+            <div id="catalog-planning"><% if (termId != 0) { %><p class="pagehead__meta">Planning for <strong><%= esc(termLabel) %></strong>. + Plan adds the course's listed session in this term.</p><% } %></div>
 		</div>
 		<div class="filterbar">
 <% if (!terms.isEmpty()) { %>
 			<nav class="filterbar__terms" aria-label="Planning term">
 <% for (Term term : terms) { %>
-				<a class="chip<% if (term.getTermId() == termId) { %> is-on<% } %>"
+				<a id="catalog-term-<%= term.getTermId() %>" data-catalog-filter data-catalog-sync="href class aria-current" class="chip<% if (term.getTermId() == termId) { %> is-on<% } %>"
 				   href="<%= esc(catalogHref(context, term.getTermId(), openOnly, query)) %>"<% if (term.getTermId() == termId) { %> aria-current="true"<% } %>><%= esc(term.getLabel()) %></a>
 <% } %>
 			</nav>
 <% } %>
 <% if (termId != 0) { %>
-			<a class="chip<% if (openOnly) { %> is-on<% } %>"
+			<a id="catalog-open" data-catalog-filter data-catalog-sync="href class aria-current" class="chip<% if (openOnly) { %> is-on<% } %>"
 			   href="<%= esc(catalogHref(context, termId, !openOnly, query)) %>"<% if (openOnly) { %> aria-current="true"<% } %>>Open seats only</a>
 <% } %>
-            <a class="chip catalog-completed-link" data-open-completed href="<%= esc(catalogHref(context, termId, openOnly, query)) %>&amp;rail=completed#catalog-rail">Completed courses</a>
+            <a id="catalog-completed" data-catalog-sync="href" class="chip catalog-completed-link" data-open-completed href="<%= esc(catalogHref(context, termId, openOnly, query)) %>&amp;rail=completed#catalog-rail">Completed courses</a>
+			<form id="catalog-search" class="search-form" role="search" method="get" action="<%= context %>/catalog.jsp">
+				<label class="visually-hidden" for="q">Search courses</label>
+				<input class="search-input" id="q" name="q" type="search"
+				       placeholder="Search course or title"
+				       value="<%= esc(query) %>">
+				<input type="hidden" id="catalog-search-term" data-catalog-sync="value disabled" name="term" value="<%= termId %>"<% if (termId == 0) { %> disabled<% } %>>
+				<input type="hidden" id="catalog-search-open" data-catalog-sync="value disabled" name="open" value="1"<% if (!openOnly) { %> disabled<% } %>>
+				<input type="hidden" id="catalog-search-rail" data-catalog-sync="value" name="rail" value="<%= railValue %>">
+				<button class="btn" type="submit">Search</button>
+			</form>
 		</div>
 	</div>
 
 <main class="layout" id="catalog">
-	<div class="catalog-wrap">
+	<div id="catalog-results" class="catalog-wrap" data-signed-in="<%= signedIn %>">
 <% if (loadError != null) { %>
 		<div class="banner banner--error" role="alert"><%= esc(loadError) %></div>
 <% } else if (terms.isEmpty()) { %>
@@ -309,29 +327,14 @@
 	</div>
 
 	<aside class="rail">
-		<%-- stack keeps search, cards and art together, so they center as one group in right column --%>
+		<%-- stack keeps cards and art together, so they center as one group in right column --%>
 		<div class="rail__stack">
 <%@ include file="/WEB-INF/jspf/rail-art.jspf" %>
-		<%-- search sits on top of right column so it stays on screen while table scrolls --%>
-		<form class="search-form" role="search" method="get" action="<%= context %>/catalog.jsp">
-			<label class="visually-hidden" for="q">Search courses</label>
-			<input class="search-input" id="q" name="q" type="search"
-			       placeholder="Search course or title"
-			       value="<%= esc(query) %>">
-<% if (termId != 0) { %>
-			<input type="hidden" name="term" value="<%= termId %>">
-<% } %>
-<% if (openOnly) { %>
-			<input type="hidden" name="open" value="1">
-<% } %>
-            <input type="hidden" name="rail" value="<%= completedTab ? "completed" : "plan" %>">
-			<button class="btn" type="submit">Search</button>
-		</form>
 		<div class="rail__cards">
         <section class="card catalog-rail" id="catalog-rail" aria-label="Catalog tools">
             <nav class="catalog-rail-tabs" aria-label="Catalog tools">
-                <a id="rail-tab-plan" href="<%= esc(catalogHref(context, termId, openOnly, query)) %>#catalog-rail" data-rail-tab="plan" aria-controls="rail-plan"<% if (!completedTab) { %> aria-current="page"<% } %>>Plan</a>
-                <a id="rail-tab-completed" href="<%= esc(catalogHref(context, termId, openOnly, query)) %>&amp;rail=completed#catalog-rail" data-rail-tab="completed" aria-controls="rail-completed"<% if (completedTab) { %> aria-current="page"<% } %>>Completed courses</a>
+                <a id="rail-tab-plan" data-catalog-sync="href" href="<%= esc(catalogHref(context, termId, openOnly, query)) %>#catalog-rail" data-rail-tab="plan" aria-controls="rail-plan"<% if (!completedTab) { %> aria-current="page"<% } %>>Plan</a>
+                <a id="rail-tab-completed" data-catalog-sync="href" href="<%= esc(catalogHref(context, termId, openOnly, query)) %>&amp;rail=completed#catalog-rail" data-rail-tab="completed" aria-controls="rail-completed"<% if (completedTab) { %> aria-current="page"<% } %>>Completed courses</a>
             </nav>
             <div id="rail-plan" aria-labelledby="rail-tab-plan"<% if (completedTab) { %> hidden<% } %>>
 <% if (signedIn) {
@@ -355,7 +358,7 @@
 <% } else { %>
                 <cc:railEmpty title="Start your plan"
                     text="Sign in to add courses from the catalog. Your saved courses appear here by term."
-                    href="<%= signInHref %>" action="Sign in"/>
+                    linkId="catalog-plan-sign-in" href="<%= signInHref %>" action="Sign in"/>
 <% } %>
             </div>
             <div class="completed-panel" id="rail-completed" aria-labelledby="rail-tab-completed"<% if (!completedTab) { %> hidden<% } %>>
@@ -382,9 +385,9 @@
 <% } else if (completedLoaded) { %>
             <form id="transcript-form" method="post" action="<%= context %>/transcript">
                 <input type="hidden" name="returnTo" value="catalog">
-                <input type="hidden" name="term" value="<%= termId %>">
-                <input type="hidden" name="open" value="<%= openOnly ? "1" : "0" %>">
-                <input type="hidden" name="q" value="<%= esc(query) %>">
+                <input type="hidden" id="catalog-transcript-term" data-catalog-sync="value" name="term" value="<%= termId %>">
+                <input type="hidden" id="catalog-transcript-open" data-catalog-sync="value" name="open" value="<%= openValue %>">
+                <input type="hidden" id="catalog-transcript-q" data-catalog-sync="value" name="q" value="<%= esc(query) %>">
             </form>
             <cc:completedCourses courses="${completedCourses}"/>
             <div class="completed-actions">
@@ -400,7 +403,7 @@
 <% } else { %>
             <cc:railEmpty title="Add your completed courses"
                 text="Sign in to upload a transcript or add completed courses on My transcript."
-                href='<%= context + "/login?next=" + URLEncoder.encode(catalogHref("", termId, openOnly, query) + "&rail=completed#catalog-rail", StandardCharsets.UTF_8) %>' action="Sign in"/>
+                linkId="catalog-completed-sign-in" href='<%= context + "/login?next=" + URLEncoder.encode(catalogHref("", termId, openOnly, query) + "&rail=completed#catalog-rail", StandardCharsets.UTF_8) %>' action="Sign in"/>
 <% } %>
             </div>
         </section>
@@ -460,6 +463,7 @@
 <script src="<%= context %>/js/plan-add.js" defer></script>
 <script src="<%= context %>/js/progress.js" defer></script>
 <script src="<%= context %>/js/catalog-rail.js" defer></script>
+<script src="<%= context %>/js/catalog-filter.js" defer></script>
 <script src="<%= context %>/js/plan-summary.js" defer></script>
 </body>
 </html>

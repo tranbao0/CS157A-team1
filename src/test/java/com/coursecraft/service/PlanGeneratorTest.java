@@ -15,6 +15,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.coursecraft.model.GeSequence;
 import com.coursecraft.model.GeneratedPlan;
 import com.coursecraft.model.PlannedCourse;
 import com.coursecraft.model.PrerequisiteGroup;
@@ -249,6 +250,55 @@ class PlanGeneratorTest {
 				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair);
 		assertEquals(List.of("ENGL 1B is not open to students who completed ENGL 2."
 				+ " Remove ENGL 1B from your plan for Spring 2027."), plan.getWarnings());
+	}
+
+	@Test
+	void picksTwoCoursesForAreaThatNeedsTwo() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "4", "3"),
+				11, geCourse(11, "CS", "11", "4", "3"),
+				12, geCourse(12, "CS", "12", "4", "3"));
+		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("4", "", null, true, 2, List.of()));
+		assertEquals(2, countPicks(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), areas)));
+	}
+
+	@Test
+	void picksOneMoreWhenAreaThatNeedsTwoHasOnePassed() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, new TranscriptCourse(10, "CS", "10", "", "3", "4", false, false, true),
+				11, geCourse(11, "CS", "11", "4", "3"),
+				12, geCourse(12, "CS", "12", "4", "3"));
+		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("4", "", null, true, 2, List.of("CS 10")));
+		assertEquals(1, countPicks(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), areas)));
+	}
+
+	@Test
+	void completedGeSequenceOnRoadmapCoversItsAreas() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				50, geCourse(50, "CMPE", "50", null, "2"),
+				51, geCourse(51, "ENGR", "51", null, "1"),
+				10, geCourse(10, "CS", "10", "UD3", "3"));
+		List<RoadmapCourse> roadmap = List.of(required(50, 1), required(51, 1));
+		List<GeSequence> sequence = List.of(new GeSequence(1, "Capstone", Set.of(50, 51), Set.of("UD3")));
+		// whole sequence on roadmap covers UD3, so no UD3 course gets picked
+		assertEquals(0, countPicks(PlanGenerator.mapCourses(roadmap, sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("UD3")), Set.of(), sequence)));
+		// half of sequence covers nothing, so UD3 still gets a pick
+		assertEquals(1, countPicks(PlanGenerator.mapCourses(List.of(required(50, 1)), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("UD3")), Set.of(), sequence)));
+	}
+
+	// suggested GE picks in plan, describe() marks them with *
+	private int countPicks(GeneratedPlan plan) {
+		int picks = 0;
+		for (String row : describe(plan)) {
+			if (row.endsWith("*")) {
+				picks++;
+			}
+		}
+		return picks;
 	}
 
 	@Test

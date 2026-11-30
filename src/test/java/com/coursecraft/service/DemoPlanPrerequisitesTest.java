@@ -7,6 +7,7 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -37,5 +38,19 @@ class DemoPlanPrerequisitesTest {
 				assertEquals(List.of(), missing, course.getCode() + " in " + course.getTermLabel());
 			}
 		}
+	}
+
+	// course 85 = PHIL 186 (UD4), Spring 2027 term order 20272
+	@Test
+	void udReadyStudentCanPlanUdGeAndTaylorStillCannot() throws SQLException {
+		try (Connection connection = Db.getConnection()) {
+			assertEquals(List.of(), udMissing(connection, 16), "student 16 should be ready for UD GE");
+			assertFalse(udMissing(connection, 6).isEmpty(), "Taylor should still be refused UD GE");
+		}
+	}
+
+	private List<String> udMissing(Connection connection, int studentId) throws SQLException {
+		int catalogYear = PrerequisiteDao.yearOrNewest(new StudentDao().findCatalogYear(connection, studentId));
+		return new PrerequisiteCheck().findMissing(connection, studentId, 85, 20272, catalogYear);
 	}
 }

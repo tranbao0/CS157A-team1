@@ -10,6 +10,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 import com.coursecraft.dao.GeRuleDao;
@@ -19,17 +20,17 @@ import com.coursecraft.model.PlannedCourse;
 import com.coursecraft.model.PrerequisiteGroup;
 
 /*
- * Checks prerequisites against student's plan, where term of each planned course matters.
- * PrerequisiteDao gives open groups (no completed course or placement meets them yet),
- * PlanEntryDao gives planned courses with term order, this class checks them against each other.
- * Planned course meets group only when its term comes before other course's term, same term does not count.
+   Checks prerequisites against student's plan, where term of each planned course matters.
+   PrerequisiteDao gives open groups (no completed course or placement meets them yet),
+   PlanEntryDao gives planned courses with term order, this class checks them against each other.
+   Planned course meets group only when its term comes before other course's term, same term does not count.
  */
 public class PrerequisiteCheck {
 
 	/*
-	 * Lists groups student still misses for course in target term, one string per group.
-	 * Each string lists choices like "MATH 19 or placement M-I (PPA 70+), M-II (PPA 70+)".
-	 * Empty list means all met, plan add then goes on to unit cap check.
+	   Lists groups student still misses for course in target term, one string per group.
+	   Each string lists choices like "MATH 19 or placement M-I (PPA 70+), M-II (PPA 70+)".
+	   Empty list means all met, plan add then goes on to unit cap check.
 	 */
 	public List<String> findMissing(Connection connection, int studentId, int courseId, int targetTermOrder,
 			int catalogYear) throws SQLException {
@@ -86,10 +87,10 @@ public class PrerequisiteCheck {
 	}
 
 	/*
-	 * Lists later planned courses that would lose prerequisite if removed course left plan, in course number order.
-	 * Later course counts only when removed course sits in earlier term (so it really meets group)
-	 * and no other option of that group is planned before later course's term.
-	 * Later UD GE course also counts when removed course gave it core GE area or units for upper division standing.
+	   Lists later planned courses that would lose prerequisite if removed course left plan, in course number order.
+	   Later course counts only when removed course sits in earlier term (so it really meets group)
+	   and no other option of that group is planned before later course's term.
+	   UD GE rule (core GE, upper division standing) is not a named prerequisite, findUdLosses checks it.
 	 */
 	public List<String> findDependents(Connection connection, int studentId, int removedCourseId, int catalogYear)
 			throws SQLException {
@@ -110,29 +111,50 @@ public class PrerequisiteCheck {
 			}
 		}
 
-		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
-		for (PlannedCourse later : planned) {
-			if (udRule.appliesTo(later.getCourseId())
-					&& isPlannedBefore(planned, removedCourseId, later.getTermOrder())
-					&& udRule.isBrokenByRemoving(later.getCourseId(), later.getTermOrder(), planned, removedCourseId)) {
-				codes.add(later.getCode());
-			}
-		}
 		return new ArrayList<>(codes);
 	}
 
 	/*
-	 * Marks planned courses whose prerequisites run through petition term,
-	 * so plan card can say what breaks if petition is denied.
-	 * Petition term is Fall or Spring term with more than normal limit (19) units planned.
-	 * Walk starts with every course in petition term, then keeps adding later planned courses
-	 * that need walked course through open group, until no new course joins.
-	 * That way chains like CS 46A -> CS 46B -> CS 47 are found.
+	   Later planned UD GE courses that would lose upper division standing or core GE area if removed course
+	   left plan, course code -> what it loses, in course number order. Plan remove names these apart from
+	   findDependents, since removed course is not their prerequisite, only units or GE credit they count on.
+	 */
+	public Map<String, UpperDivisionGeRule.Loss> findUdLosses(Connection connection, int studentId,
+			int removedCourseId) throws SQLException {
+		List<PlannedCourse> planned = new PlanEntryDao().findForStudent(connection, studentId);
+		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
+
+		Map<String, UpperDivisionGeRule.Loss> losses = new TreeMap<>(new CourseCodeOrder());
+		for (PlannedCourse later : planned) {
+			if (isPlannedBefore(planned, removedCourseId, later.getTermOrder())) {
+				UpperDivisionGeRule.Loss loss = udRule.findLoss(later.getCourseId(), later.getTermOrder(), planned,
+						Set.of(removedCourseId));
+				if (loss != null) {
+					losses.put(later.getCode(), loss);
+				}
+			}
+		}
+		return losses;
+	}
+
+	/*
+	   Marks planned courses whose prerequisites run through petition term,
+	   so plan card can say what breaks if petition is denied.
+	   Petition term is Fall or Spring term with more than normal limit (19) units planned.
+	   Walk starts with every course in petition term, then keeps adding later planned courses
+	   that need walked course through open group, until no new course joins.
+	   That way chains like CS 46A -> CS 46B -> CS 47 are found.
+	   UD GE courses are checked against all reached courses removed together, so two interchangeable
+	   5C labs in petition term, or units spread over its courses, still mark later UD GE course.
 	 */
 	public void markPetitionDependents(Connection connection, int studentId, int catalogYear,
 			List<PlannedCourse> planned) throws SQLException {
 		List<PrerequisiteGroup> groups = new PrerequisiteDao().findOpenGroups(connection, studentId, catalogYear);
 		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
+		Map<Integer, String> codeById = new HashMap<>();
+		for (PlannedCourse course : planned) {
+			codeById.put(course.getCourseId(), course.getCode());
+		}
 
 		// course ID -> petition terms it depends on, LinkedHashSet keeps them in term order
 		Map<Integer, Set<String>> petitionLabels = new HashMap<>();
@@ -152,24 +174,39 @@ public class PrerequisiteCheck {
 				}
 			}
 
-			while (!toWalk.isEmpty()) {
-				PlannedCourse earlier = toWalk.remove(0);
-				for (PlannedCourse later : planned) {
-					if (later.getTermOrder() > earlier.getTermOrder()
-							&& needs(groups, udRule, planned, later, earlier.getCourseId())) {
-						int laterId = later.getCourseId();
-						if (!petitionLabels.containsKey(laterId)) {
-							petitionLabels.put(laterId, new LinkedHashSet<>());
-							throughCodes.put(laterId, new TreeSet<>(new CourseCodeOrder()));
-						}
-						petitionLabels.get(laterId).add(petitionLabel);
-						throughCodes.get(laterId).add(earlier.getCode());
+			boolean grew = true;
+			while (grew) {
+				while (!toWalk.isEmpty()) {
+					PlannedCourse earlier = toWalk.remove(0);
+					for (PlannedCourse later : planned) {
+						if (later.getTermOrder() > earlier.getTermOrder()
+								&& needs(groups, later, earlier.getCourseId())) {
+							mark(petitionLabels, throughCodes, later.getCourseId(), petitionLabel, earlier.getCode());
 
-						// each course gets walked once, even when several earlier courses lead to it
-						if (!reached.contains(laterId)) {
-							reached.add(laterId);
-							toWalk.add(later);
+							// each course gets walked once, even when several earlier courses lead to it
+							if (!reached.contains(later.getCourseId())) {
+								reached.add(later.getCourseId());
+								toWalk.add(later);
+							}
 						}
+					}
+				}
+
+				// every reached course could go if petition is denied, so UD GE rule checks them together
+				grew = false;
+				for (PlannedCourse later : planned) {
+					int laterId = later.getCourseId();
+					if (reached.contains(laterId)) {
+						continue;
+					}
+					UpperDivisionGeRule.Loss loss = udRule.findLoss(laterId, later.getTermOrder(), planned, reached);
+					if (loss != null) {
+						for (int throughId : loss.getThroughIds()) {
+							mark(petitionLabels, throughCodes, laterId, petitionLabel, codeById.get(throughId));
+						}
+						reached.add(laterId);
+						toWalk.add(later);
+						grew = true;
 					}
 				}
 			}
@@ -208,9 +245,9 @@ public class PrerequisiteCheck {
 	}
 
 	/*
-	 * Tells if some option of group is planned in term before beforeTermOrder.
-	 * skipCourseId is left out of check, plan remove passes course being removed.
-	 * Pass 0 to skip nothing, no course has ID 0.
+	   Tells if some option of group is planned in term before beforeTermOrder.
+	   skipCourseId is left out of check, plan remove passes course being removed.
+	   Pass 0 to skip nothing, no course has ID 0.
 	 */
 	private boolean isMetByPlan(PrerequisiteGroup group, List<PlannedCourse> planned, int beforeTermOrder,
 			int skipCourseId) {
@@ -233,17 +270,24 @@ public class PrerequisiteCheck {
 		return false;
 	}
 
-	/*
-	 * Tells if later course needs earlier course: later course has open group earlier course counts towards,
-	 * or later course is under UD GE rule and loses core GE area or upper division standing without earlier course.
-	 */
-	private boolean needs(List<PrerequisiteGroup> groups, UpperDivisionGeRule udRule, List<PlannedCourse> planned,
-			PlannedCourse later, int earlierCourseId) {
+	// tells if later course has open group earlier course counts towards
+	private boolean needs(List<PrerequisiteGroup> groups, PlannedCourse later, int earlierCourseId) {
 		for (PrerequisiteGroup group : groups) {
 			if (group.getCourseId() == later.getCourseId() && group.hasOption(earlierCourseId)) {
 				return true;
 			}
 		}
-		return udRule.isBrokenByRemoving(later.getCourseId(), later.getTermOrder(), planned, earlierCourseId);
+		return false;
+	}
+
+	// records that course depends on petition term through earlier course
+	private void mark(Map<Integer, Set<String>> petitionLabels, Map<Integer, Set<String>> throughCodes, int courseId,
+			String petitionLabel, String throughCode) {
+		if (!petitionLabels.containsKey(courseId)) {
+			petitionLabels.put(courseId, new LinkedHashSet<>());
+			throughCodes.put(courseId, new TreeSet<>(new CourseCodeOrder()));
+		}
+		petitionLabels.get(courseId).add(petitionLabel);
+		throughCodes.get(courseId).add(throughCode);
 	}
 }
