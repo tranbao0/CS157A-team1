@@ -236,7 +236,9 @@ VALUES
   (54, 84, 11, 23320, '01', 'In Person', 'LEC', 'Active'),
   (55, 85, 11, 23321, '01', 'In Person', 'LEC', 'Active'),
   (56, 86, 11, 23322, '01', 'In Person', 'LEC', 'Active'),
-  (57, 87, 11, 23323, '01', 'In Person', 'LEC', 'Active');
+  (57, 87, 11, 23323, '01', 'In Person', 'LEC', 'Active'),
+  -- ENGL 1B, so catalog shows ENGL 1B closed after ENGL 2 like it shows ENGL 2 closed after ENGL 1B
+  (58, 37, 11, 23324, '01', 'In Person', 'LEC', 'Active');
 
 -- open_seats = seat_capacity - enrolled_count. Waitlist only when full.
 INSERT INTO enrollment_snapshots
@@ -302,7 +304,8 @@ VALUES
   (54, '2026-09-28 08:00:00', 40,  0, 40,  0),
   (55, '2026-09-28 08:00:00', 40,  0, 40,  0),
   (56, '2026-09-28 08:00:00', 40,  0, 40,  0),
-  (57, '2026-09-28 08:00:00', 40,  0, 40,  0);
+  (57, '2026-09-28 08:00:00', 40,  0, 40,  0),
+  (58, '2026-09-28 08:00:00', 40,  0, 40,  0);
 
 INSERT INTO majors (major_id, code, name, department) VALUES
   (1,  'CS-BS',   'Computer Science, BS',     'Computer Science'),
@@ -559,7 +562,7 @@ INSERT INTO prerequisite_groups (group_id, course_id, catalog_year) VALUES
   (42, 43, 2025),  -- ISE 130: MATH 32
   (43, 44, 2025),  -- CMPE 148: CMPE 120 (SE major rule)
   (44, 44, 2025),  -- CMPE 148: CS 146 (SE major rule)
-  (45, 45, 2025),  -- ENGR 100W: ENGL 1B
+  (45, 45, 2025),  -- ENGR 100W: ENGL 1B, or ENGL 2 (catalog: "or equivalent second semester composition course")
   (46, 46, 2025),  -- MATH 33LA: MATH 31
   (47, 47, 2025),  -- CMPE 165: CMPE 131
   (48, 48, 2025),  -- CMPE 172: CS 149
@@ -629,7 +632,7 @@ INSERT INTO counts_towards (group_id, course_id) VALUES
   (42, 17),
   (43, 41),
   (44, 6),
-  (45, 37),
+  (45, 37), (45, 66),
   (46, 16),
   (47, 39),
   (48, 7),
@@ -666,6 +669,12 @@ INSERT INTO group_accepts_category (group_id, category_code, min_ppa_score) VALU
   -- W-I means Area 1A is met, so it also opens ENGL 1B and Area 1B courses
   (37, 'W-I',   NULL),
   (66, 'W-I',   NULL), (67, 'W-I',   NULL), (68, 'W-I',   NULL);
+
+-- SJSU 2025-2026 catalog notes: ENGL 1B is not open to students who completed ENGL 2, and the other way around.
+-- 37 = ENGL 1B, 66 = ENGL 2. Only seed courses with such a note.
+INSERT INTO course_exclusions (course_id, excluded_course_id) VALUES
+  (37, 66),
+  (66, 37);
 
 -- Fall 2026 courses show as 1 (in progress).
 INSERT INTO completed (student_id, course_id, taken_and_passed) VALUES

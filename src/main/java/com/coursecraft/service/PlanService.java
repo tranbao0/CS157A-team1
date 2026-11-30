@@ -11,6 +11,8 @@ import java.util.TreeSet;
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CompletedDao;
 import com.coursecraft.dao.CourseDao;
+import com.coursecraft.dao.CourseExclusionDao;
+import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.SectionDao;
@@ -23,6 +25,7 @@ import com.coursecraft.model.PlanRemoveResult;
 import com.coursecraft.model.PlanTerm;
 import com.coursecraft.model.PlanWarning;
 import com.coursecraft.model.PlannedCourse;
+import com.coursecraft.model.PrerequisiteGroup;
 import com.coursecraft.model.SessionInfo;
 import com.coursecraft.util.Db;
 
@@ -89,6 +92,13 @@ public class PlanService {
 			SessionInfo planned = sessionDao.find(connection, plannedSessionId);
 			return new PlanAddResult(409,
 					course.getCode() + " is already in your plan for " + planned.getLabel() + ".");
+		}
+
+		// catalog "not open to students who completed", like ENGL 2 after ENGL 1B
+		String conflict = new CourseExclusionDao().load(connection).findConflict(courseId,
+				new CompletedDao().findPassedIds(connection, studentId), planEntryDao.findForStudent(connection, studentId));
+		if (conflict != null) {
+			return new PlanAddResult(409, conflict);
 		}
 
 		List<String> missing = new PrerequisiteCheck().findMissing(connection, studentId, courseId,
@@ -182,6 +192,26 @@ public class PlanService {
 		// UD GE courses that count on removed course for units or GE credit, it is not their named prerequisite
 		Map<String, UpperDivisionGeRule.Loss> udLosses = check.findUdLosses(connection, studentId,
 				entry.getCourseId());
+
+		// closed course (ENGL 1B after passing ENGL 2) can never be taken, so later courses cannot really count on it.
+		// Refusing would trap it in plan, so it goes, and message names later courses that need a replacement.
+		Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
+		String conflict = new CourseExclusionDao().load(connection).findConflict(entry.getCourseId(), passedIds,
+				List.of());
+		if (conflict != null) {
+			planEntryDao.delete(connection, studentId, planEntryId);
+			String message = course.getCode() + " removed from " + session.getLabel() + ".";
+			// TreeSet names each course once in course number order, prerequisite and UD GE dependents together
+			Set<String> counted = new TreeSet<>(new CourseCodeOrder());
+			counted.addAll(dependents);
+			counted.addAll(udLosses.keySet());
+			if (!counted.isEmpty()) {
+				message = message + " " + String.join(", ", counted) + " counted on it, so plan a replacement"
+						+ " before them.";
+			}
+			return new PlanRemoveResult(200, message);
+		}
+
 		if (!dependents.isEmpty() || !udLosses.isEmpty()) {
 			return new PlanRemoveResult(409, removeRefusal(course.getCode(), dependents, udLosses));
 		}
@@ -244,15 +274,84 @@ public class PlanService {
 				current.addCourse(course);
 			}
 
+			// saved course a later Completed tick closed (ENGL 1B after passing ENGL 2) gets a warning in its term
+			CourseExclusions exclusions = new CourseExclusionDao().load(connection);
+			Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
+
+			// saved course whose prerequisites or UD GE rule no longer hold, like CMPE 195A after removing
+			// student's only Area 3B course, gets same check plan add runs
+			PrerequisiteDao prerequisiteDao = new PrerequisiteDao();
+			List<PrerequisiteGroup> groups = prerequisiteDao.findOpenGroups(connection, studentId, catalogYear);
+			Map<Integer, List<String>> placements = prerequisiteDao.findPlacementOptions(connection);
+			UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
+
 			// star belongs on graduation term from Profile, not just last planned term
 			Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 			for (PlanTerm term : terms) {
 				addWarnings(studentId, term, courses);
+				addClosedWarning(studentId, term, exclusions, passedIds);
+				// closed saved row (ENGL 1B after passing ENGL 2) gives later courses no credit, so they show as missing
+				addMissingWarning(studentId, term, exclusions.withoutClosed(courses, passedIds, 0), groups, placements,
+						udRule, exclusions, passedIds);
 				if (gradTermId != null && gradTermId == term.getTermId()) {
 					term.markGradTerm();
 				}
 			}
 			return terms;
+		}
+	}
+
+	/*
+	   Warns about saved courses in term that a passed course closes, like ENGL 1B after ENGL 2 was marked Completed.
+	   Plan add refuses these, but a course saved earlier stays until student removes it.
+	 */
+	private void addClosedWarning(int studentId, PlanTerm term, CourseExclusions exclusions, Set<Integer> passedIds) {
+		List<String> sentences = new ArrayList<>();
+		for (PlannedCourse course : term.getCourses()) {
+			// course already passed stays in plan with Completed tick, nothing left to warn about
+			if (passedIds.contains(course.getCourseId())) {
+				continue;
+			}
+			// planned list left empty, add rules keep two closing courses out of one plan
+			String conflict = exclusions.findConflict(course.getCourseId(), passedIds, List.of());
+			if (conflict != null) {
+				sentences.add(conflict + " Remove " + course.getCode() + " from your plan.");
+			}
+		}
+		if (!sentences.isEmpty()) {
+			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-closed", "closed",
+					"Not open to you", String.join(" ", sentences)));
+		}
+	}
+
+	/*
+	   Warns about saved courses in term that no longer meet plan add rules: open prerequisite group or UD GE rule
+	   (core GE, 60 units), counting passed courses and courses planned in earlier terms.
+	   Happens when student removes a closed course others counted on, or unticks a Completed course.
+	   Closed course itself is skipped, addClosedWarning already names it.
+	 */
+	private void addMissingWarning(int studentId, PlanTerm term, List<PlannedCourse> allCourses,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule,
+			CourseExclusions exclusions, Set<Integer> passedIds) {
+		PrerequisiteCheck check = new PrerequisiteCheck();
+		List<String> sentences = new ArrayList<>();
+		for (PlannedCourse course : term.getCourses()) {
+			// passed course (Completed ticked while still in plan) needs nothing more, closed one has its own warning
+			if (passedIds.contains(course.getCourseId())
+					|| exclusions.findConflict(course.getCourseId(), passedIds, List.of()) != null) {
+				continue;
+			}
+			List<String> missing = check.findMissing(course.getCourseId(), course.getTermOrder(), groups, allCourses,
+					placements);
+			missing.addAll(udRule.findMissing(course.getCourseId(), course.getTermOrder(), allCourses, 0));
+			if (!missing.isEmpty()) {
+				sentences.add(course.getCode() + " needs " + PrerequisiteCheck.joinMissing(missing) + " first.");
+			}
+		}
+		if (!sentences.isEmpty()) {
+			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-missing", "closed",
+					"Missing prerequisites", String.join(" ", sentences)
+							+ " Plan what they need in an earlier term, or move these courses later."));
 		}
 	}
 

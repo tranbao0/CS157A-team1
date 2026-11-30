@@ -201,6 +201,22 @@
     results.appendChild(section);
   }
 
+  // plan-wide warnings, like a saved course that a Completed course now closes (ENGL 1B after ENGL 2)
+  function showWarnings(warnings) {
+    var section = markPreview(element('section', 'plan-preview-term'));
+    var title = element('h2', 'tx-section__title', 'Check your saved plan');
+    title.id = 'preview-warnings';
+    section.setAttribute('aria-labelledby', title.id);
+    section.appendChild(title);
+    for (var i = 0; i < warnings.length; i++) {
+      var box = element('div', 'plan-warn plan-warn--closed');
+      box.appendChild(element('p', 'plan-warn__text', warnings[i]));
+      section.appendChild(box);
+    }
+    // first in results, so it sits right under preview status instead of after every saved term
+    results.insertBefore(section, results.firstChild);
+  }
+
   function showEmptyReason(reason) {
     if (!Object.hasOwn(emptyMessages, reason)) {
       status.textContent = defaultEmptyMessage;
@@ -216,6 +232,10 @@
   }
 
   function showPreview(data) {
+    var hasWarnings = data.warnings && data.warnings.length > 0;
+    if (hasWarnings) {
+      showWarnings(data.warnings);
+    }
     for (var i = 0; i < data.terms.length; i++) {
       showTerm(data.terms[i]);
       for (var j = 0; j < data.terms[i].entries.length; j++) {
@@ -229,10 +249,15 @@
       showUnplaced(data.unplaced);
     }
     if (data.terms.length === 0 && data.unplaced.length === 0) {
-      showEmptyReason(data.emptyReason);
+      // warning-only preview points to the warning, otherwise server's empty reason says why nothing was added
+      if (hasWarnings) {
+        status.textContent = 'No courses to add. Check your saved plan below.';
+      } else {
+        showEmptyReason(data.emptyReason);
+      }
     }
-    // Cancel shows for any preview, Save only when there is something to save
-    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0;
+    // Cancel shows for any preview, warning-only one too, Save only when there is something to save
+    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0 && !hasWarnings;
     saveButton.hidden = proposals.length === 0;
     window.CourseCraftWarnings.sync();
   }

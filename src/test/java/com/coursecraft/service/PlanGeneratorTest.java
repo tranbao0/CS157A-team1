@@ -191,6 +191,87 @@ class PlanGeneratorTest {
 				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
 	}
 
+	// 37 = ENGL 1B and 66 = ENGL 2 close each other, like course_exclusions in seed
+	private final CourseExclusions englPair = new CourseExclusions(
+			Map.of(37, Set.of(66), 66, Set.of(37)), Map.of(37, "ENGL 1B", 66, "ENGL 2"));
+
+	@Test
+	void skipsGeOptionThatWaitingRoadmapCourseCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"),
+				24, geCourse(24, "PHIL", "57", "1B", "3"));
+		// ENGL 2 sorts before PHIL 57, but roadmap's ENGL 1B closes it
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(), englPair));
+		assertTrue(rows.contains("7:24*"), rows.toString());
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
+	@Test
+	void listsRoadmapCourseThatPassedCourseClosesAsUnplaced() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		assertEquals(List.of("37:ENGL 1B is not open to students who completed ENGL 2."),
+				describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(), List.of(),
+						Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair)));
+	}
+
+	// ENGR 100W (45) takes ENGL 1B or ENGL 2. Roadmap already has ENGL 1B in the same term, so suggesting
+	// ENGL 2 earlier would let ENGR 100W move up, but ENGL 1B closes ENGL 2, so it must never be suggested.
+	@Test
+	void neverSuggestsPrerequisiteThatRoadmapCourseCloses() {
+		PrerequisiteGroup engr100w = new PrerequisiteGroup(100, 45);
+		engr100w.addOption(37, "ENGL 1B");
+		engr100w.addOption(66, "ENGL 2");
+		// ENGL 1B waits for ENGL 1A (22), so roadmap alone puts ENGL 1B in term 2 and ENGR 100W in term 3
+		PrerequisiteGroup engl1b = new PrerequisiteGroup(101, 37);
+		engl1b.addOption(22, "ENGL 1A");
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				22, geCourse(22, "ENGL", "1A", "1A", "3"),
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				45, geCourse(45, "ENGR", "100W", null, "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"));
+		List<String> rows = describe(PlanGenerator.mapCourses(
+				List.of(required(22, 1), required(37, 1), required(45, 1)), sessions(),
+				List.of(), List.of(engr100w, engl1b), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(),
+				englPair));
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
+	// saved ENGL 1B is closed once ENGL 2 is passed, so it gives Area 3B nothing and preview picks PHIL 10 instead
+	@Test
+	void closedSavedCourseGivesNoGeCredit() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("3B")), Set.of(), englPair));
+		assertTrue(rows.toString().contains(":32*"), rows.toString());
+
+		// without ENGL 2 passed, saved ENGL 1B still covers 3B and nothing is picked
+		Map<Integer, TranscriptCourse> open = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"));
+		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b),
+				List.of(), Map.of(), NO_UD_GE_RULE, open, Map.of(), List.of(openArea("3B")), Set.of(), englPair)));
+	}
+
+	@Test
+	void warnsAboutSavedCourseThatPassedCourseNowCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		GeneratedPlan plan = PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair);
+		assertEquals(List.of("ENGL 1B is not open to students who completed ENGL 2."
+				+ " Remove ENGL 1B from your plan for Spring 2027."), plan.getWarnings());
+	}
+
 	@Test
 	void picksTwoCoursesForAreaThatNeedsTwo() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(
