@@ -1168,7 +1168,7 @@ body:has(> .get-started[open]) { overflow: hidden; }
   .catalog td.col-risk { grid-area: risk; }
   .catalog td.col-action { grid-area: action; margin-top: .25rem; }
   .catalog .plan-action { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .75rem; }
-  .catalog .plan-action__reason { max-width: none; }
+  .plan-action .plan-action__reason { grid-column: 1 / -1; justify-self: stretch; max-width: none; }
   /* button grows to full tap target size, row has room for it */
   .catalog td.col-action .btn { min-height: 2.75rem; }
 }
@@ -1812,7 +1812,6 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .plan-action__form { margin: 0; }
 .detail-actions + .plan-action { margin-top: 1rem; }
 .plan-action__reason { margin: 0; max-width: 28ch; color: var(--ink-3); font-size: .75rem; line-height: 1.45; overflow-wrap: anywhere; }
-.plan-action .btn[aria-disabled="true"] { background: #e6e6e6; border-color: #c4c4c4; color: #555; opacity: 1; cursor: not-allowed; }
 .plan-action__reason:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* Empty rail panels use the same spacing and offer one next step. */
