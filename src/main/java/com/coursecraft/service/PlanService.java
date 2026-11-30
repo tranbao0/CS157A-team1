@@ -4,12 +4,14 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import com.coursecraft.dao.BottleneckScoreDao;
 import com.coursecraft.dao.CompletedDao;
 import com.coursecraft.dao.CourseDao;
 import com.coursecraft.dao.CourseExclusionDao;
+import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.SectionDao;
@@ -22,6 +24,7 @@ import com.coursecraft.model.PlanRemoveResult;
 import com.coursecraft.model.PlanTerm;
 import com.coursecraft.model.PlanWarning;
 import com.coursecraft.model.PlannedCourse;
+import com.coursecraft.model.PrerequisiteGroup;
 import com.coursecraft.model.SessionInfo;
 import com.coursecraft.util.Db;
 
@@ -185,6 +188,21 @@ public class PlanService {
 
 		List<String> dependents = new PrerequisiteCheck().findDependents(connection, studentId, entry.getCourseId(),
 				catalogYear);
+
+		// closed course (ENGL 1B after passing ENGL 2) can never be taken, so later courses cannot really count on it.
+		// Refusing would trap it in plan, so it goes, and message names later courses that need a replacement.
+		String conflict = new CourseExclusionDao().load(connection).findConflict(entry.getCourseId(),
+				new CompletedDao().findPassedIds(connection, studentId), List.of());
+		if (conflict != null) {
+			planEntryDao.delete(connection, studentId, planEntryId);
+			String message = course.getCode() + " removed from " + session.getLabel() + ".";
+			if (!dependents.isEmpty()) {
+				message = message + " " + String.join(", ", dependents) + " counted on it, so plan a replacement"
+						+ " before them.";
+			}
+			return new PlanRemoveResult(200, message);
+		}
+
 		if (!dependents.isEmpty()) {
 			// one course "needs" and gets named again, several courses "need" and get "those courses"
 			String list = String.join(", ", dependents);
@@ -224,11 +242,19 @@ public class PlanService {
 			CourseExclusions exclusions = new CourseExclusionDao().load(connection);
 			Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
 
+			// saved course whose prerequisites or UD GE rule no longer hold, like CMPE 195A after removing
+			// student's only Area 3B course, gets same check plan add runs
+			PrerequisiteDao prerequisiteDao = new PrerequisiteDao();
+			List<PrerequisiteGroup> groups = prerequisiteDao.findOpenGroups(connection, studentId, catalogYear);
+			Map<Integer, List<String>> placements = prerequisiteDao.findPlacementOptions(connection);
+			UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
+
 			// star belongs on graduation term from Profile, not just last planned term
 			Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 			for (PlanTerm term : terms) {
 				addWarnings(studentId, term, courses);
 				addClosedWarning(studentId, term, exclusions, passedIds);
+				addMissingWarning(studentId, term, courses, groups, placements, udRule, exclusions, passedIds);
 				if (gradTermId != null && gradTermId == term.getTermId()) {
 					term.markGradTerm();
 				}
@@ -253,6 +279,35 @@ public class PlanService {
 		if (!sentences.isEmpty()) {
 			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-closed", "closed",
 					"Not open to you", String.join(" ", sentences)));
+		}
+	}
+
+	/*
+	   Warns about saved courses in term that no longer meet plan add rules: open prerequisite group or UD GE rule
+	   (core GE, 60 units), counting passed courses and courses planned in earlier terms.
+	   Happens when student removes a closed course others counted on, or unticks a Completed course.
+	   Closed course itself is skipped, addClosedWarning already names it.
+	 */
+	private void addMissingWarning(int studentId, PlanTerm term, List<PlannedCourse> allCourses,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule,
+			CourseExclusions exclusions, Set<Integer> passedIds) {
+		PrerequisiteCheck check = new PrerequisiteCheck();
+		List<String> sentences = new ArrayList<>();
+		for (PlannedCourse course : term.getCourses()) {
+			if (exclusions.findConflict(course.getCourseId(), passedIds, List.of()) != null) {
+				continue;
+			}
+			List<String> missing = check.findMissing(course.getCourseId(), course.getTermOrder(), groups, allCourses,
+					placements);
+			missing.addAll(udRule.findMissing(course.getCourseId(), course.getTermOrder(), allCourses, 0));
+			if (!missing.isEmpty()) {
+				sentences.add(course.getCode() + " needs " + PrerequisiteCheck.joinMissing(missing) + " first.");
+			}
+		}
+		if (!sentences.isEmpty()) {
+			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-missing", "closed",
+					"Missing prerequisites", String.join(" ", sentences)
+							+ " Plan what they need in an earlier term, or move these courses later."));
 		}
 	}
 

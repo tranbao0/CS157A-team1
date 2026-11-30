@@ -544,7 +544,7 @@ INSERT INTO prerequisite_groups (group_id, course_id, catalog_year) VALUES
   (42, 43, 2025),  -- ISE 130: MATH 32
   (43, 44, 2025),  -- CMPE 148: CMPE 120 (SE major rule)
   (44, 44, 2025),  -- CMPE 148: CS 146 (SE major rule)
-  (45, 45, 2025),  -- ENGR 100W: ENGL 1B
+  (45, 45, 2025),  -- ENGR 100W: ENGL 1B, or ENGL 2 (catalog: "or equivalent second semester composition course")
   (46, 46, 2025),  -- MATH 33LA: MATH 31
   (47, 47, 2025),  -- CMPE 165: CMPE 131
   (48, 48, 2025),  -- CMPE 172: CS 149
@@ -614,7 +614,7 @@ INSERT INTO counts_towards (group_id, course_id) VALUES
   (42, 17),
   (43, 41),
   (44, 6),
-  (45, 37),
+  (45, 37), (45, 66),
   (46, 16),
   (47, 39),
   (48, 7),

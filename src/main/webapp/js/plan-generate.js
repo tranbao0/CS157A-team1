@@ -205,11 +205,13 @@
       box.appendChild(element('p', 'plan-warn__text', warnings[i]));
       section.appendChild(box);
     }
-    results.appendChild(section);
+    // first in results, so it sits right under preview status instead of after every saved term
+    results.insertBefore(section, results.firstChild);
   }
 
   function showPreview(data) {
-    if (data.warnings && data.warnings.length > 0) {
+    var hasWarnings = data.warnings && data.warnings.length > 0;
+    if (hasWarnings) {
       showWarnings(data.warnings);
     }
     for (var i = 0; i < data.terms.length; i++) {
@@ -225,10 +227,14 @@
       showUnplaced(data.unplaced);
     }
     if (data.terms.length === 0 && data.unplaced.length === 0) {
-      status.textContent = 'No courses to add yet.';
+      if (hasWarnings) {
+        status.textContent = 'No courses to add. Check your saved plan below.';
+      } else {
+        status.textContent = 'No courses to add yet.';
+      }
     }
-    // Cancel shows for any preview, Save only when there is something to save
-    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0;
+    // Cancel shows for any preview, warning-only one too, Save only when there is something to save
+    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0 && !hasWarnings;
     saveButton.hidden = proposals.length === 0;
     window.CourseCraftWarnings.sync();
   }
