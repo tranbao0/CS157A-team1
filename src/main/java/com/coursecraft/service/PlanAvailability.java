@@ -24,6 +24,8 @@ public class PlanAvailability {
     private boolean knownStudent;
     private List<PrerequisiteGroup> groups = List.of();
     private List<PlannedCourse> planned = List.of();
+    // planned rows that can count toward prerequisites, closed ones left out
+    private List<PlannedCourse> countable = List.of();
     private Map<Integer, List<String>> placements = Map.of();
     private UpperDivisionGeRule udRule;
     private CourseExclusions exclusions = CourseExclusions.NONE;
@@ -66,6 +68,8 @@ public class PlanAvailability {
         sessionTerms.putAll(new SessionDao().findOpenTermOrders(connection));
         udRule = new GeRuleDao().load(connection, studentId);
         exclusions = new CourseExclusionDao().load(connection);
+        // closed saved row (ENGL 1B after passing ENGL 2) gives no credit, same as plan add
+        countable = exclusions.withoutClosed(planned, completed, 0);
     }
 
     public boolean hasStudent() {
@@ -97,9 +101,9 @@ public class PlanAvailability {
         String key = courseId + ":" + sessionId;
         if (!reasons.containsKey(key)) {
             List<String> missing = new PrerequisiteCheck().findMissing(courseId, sessionTerms.get(sessionId),
-                    groups, planned, placements);
+                    groups, countable, placements);
             // same UD GE rule plan add checks, so + Plan is off whenever add would refuse
-            missing.addAll(udRule.findMissing(courseId, sessionTerms.get(sessionId), planned, 0));
+            missing.addAll(udRule.findMissing(courseId, sessionTerms.get(sessionId), countable, 0));
             String reason = "";
             if (!missing.isEmpty()) {
                 reason = "Needs " + PrerequisiteCheck.joinMissing(missing) + " first.";

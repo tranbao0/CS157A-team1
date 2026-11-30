@@ -13,6 +13,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import com.coursecraft.dao.CompletedDao;
+import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.PrerequisiteDao;
@@ -35,7 +37,8 @@ public class PrerequisiteCheck {
 	public List<String> findMissing(Connection connection, int studentId, int courseId, int targetTermOrder,
 			int catalogYear) throws SQLException {
 		PrerequisiteDao prerequisiteDao = new PrerequisiteDao();
-		List<PlannedCourse> planned = new PlanEntryDao().findForStudent(connection, studentId);
+		// closed saved row (ENGL 1B after passing ENGL 2) gives no credit
+		List<PlannedCourse> planned = countablePlan(connection, studentId, 0);
 		List<String> missing = findMissing(courseId, targetTermOrder,
 				prerequisiteDao.findOpenGroupsForCourse(connection, studentId, courseId, catalogYear),
 				planned, prerequisiteDao.findPlacementOptions(connection));
@@ -72,6 +75,14 @@ public class PrerequisiteCheck {
 		return missing;
 	}
 
+	// student's plan without rows a passed course closes, keeping keepCourseId (0 keeps nothing extra)
+	private static List<PlannedCourse> countablePlan(Connection connection, int studentId, int keepCourseId)
+			throws SQLException {
+		return new CourseExclusionDao().load(connection).withoutClosed(
+				new PlanEntryDao().findForStudent(connection, studentId),
+				new CompletedDao().findPassedIds(connection, studentId), keepCourseId);
+	}
+
 	// A comma separates groups when either of two groups lists alternatives.
 	public static String joinMissing(List<String> missing) {
 		int count = missing.size();
@@ -95,14 +106,16 @@ public class PrerequisiteCheck {
 	public List<String> findDependents(Connection connection, int studentId, int removedCourseId, int catalogYear)
 			throws SQLException {
 		List<PrerequisiteGroup> groups = new PrerequisiteDao().findOpenGroups(connection, studentId, catalogYear);
-		List<PlannedCourse> planned = new PlanEntryDao().findForStudent(connection, studentId);
+		List<PlannedCourse> planned = countablePlan(connection, studentId, removedCourseId);
+		Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
 
 		// TreeSet keeps each code once in course number order
 		Set<String> codes = new TreeSet<>(new CourseCodeOrder());
 		for (PrerequisiteGroup group : groups) {
 			if (group.hasOption(removedCourseId)) {
 				for (PlannedCourse later : planned) {
-					if (later.getCourseId() == group.getCourseId()
+					// later course already passed needs nothing more
+					if (later.getCourseId() == group.getCourseId() && !passedIds.contains(later.getCourseId())
 							&& isPlannedBefore(planned, removedCourseId, later.getTermOrder())
 							&& !isMetByPlan(group, planned, later.getTermOrder(), removedCourseId)) {
 						codes.add(later.getCode());
@@ -121,12 +134,15 @@ public class PrerequisiteCheck {
 	 */
 	public Map<String, UpperDivisionGeRule.Loss> findUdLosses(Connection connection, int studentId,
 			int removedCourseId) throws SQLException {
-		List<PlannedCourse> planned = new PlanEntryDao().findForStudent(connection, studentId);
+		List<PlannedCourse> planned = countablePlan(connection, studentId, removedCourseId);
+		Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
 		UpperDivisionGeRule udRule = new GeRuleDao().load(connection, studentId);
 
 		Map<String, UpperDivisionGeRule.Loss> losses = new TreeMap<>(new CourseCodeOrder());
 		for (PlannedCourse later : planned) {
-			if (isPlannedBefore(planned, removedCourseId, later.getTermOrder())) {
+			// later course already passed needs nothing more
+			if (!passedIds.contains(later.getCourseId())
+					&& isPlannedBefore(planned, removedCourseId, later.getTermOrder())) {
 				UpperDivisionGeRule.Loss loss = udRule.findLoss(later.getCourseId(), later.getTermOrder(), planned,
 						Set.of(removedCourseId));
 				if (loss != null) {

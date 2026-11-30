@@ -1,5 +1,6 @@
 package com.coursecraft.service;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -69,6 +70,22 @@ public class CourseExclusions {
 			}
 		}
 		return null;
+	}
+
+	/*
+	   Plan rows that can still count toward prerequisites: rows a passed course closes are left out,
+	   so a saved ENGL 1B no longer gives Area 3B after ENGL 2 was passed.
+	   keepCourseId stays even when closed, plan remove passes course being removed so its dependents are found.
+	   Pass 0 to keep nothing extra.
+	 */
+	public List<PlannedCourse> withoutClosed(List<PlannedCourse> planned, Set<Integer> passedIds, int keepCourseId) {
+		List<PlannedCourse> open = new ArrayList<>();
+		for (PlannedCourse row : planned) {
+			if (row.getCourseId() == keepCourseId || !isClosed(row.getCourseId(), passedIds)) {
+				open.add(row);
+			}
+		}
+		return open;
 	}
 
 	private String codeOf(int courseId) {

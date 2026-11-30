@@ -36,6 +36,15 @@ class CourseExclusionsTest {
 				exclusions.findConflict(37, Set.of(), List.of(planned(66, "Spring 2027"))));
 	}
 
+	// saved ENGL 1B gives no credit once ENGL 2 is passed, unless it is the course being removed
+	@Test
+	void closedPlanRowsDoNotCount() {
+		List<PlannedCourse> plan = List.of(planned(37, "Spring 2027"), planned(24, "Spring 2027"));
+		assertEquals(List.of(plan.get(1)), exclusions.withoutClosed(plan, Set.of(66), 0));
+		assertEquals(plan, exclusions.withoutClosed(plan, Set.of(66), 37));
+		assertEquals(plan, exclusions.withoutClosed(plan, Set.of(), 0));
+	}
+
 	@Test
 	void unrelatedCoursesStayOpen() {
 		assertNull(exclusions.findConflict(24, Set.of(37, 66), List.of()));

@@ -195,8 +195,9 @@ public class PlanService {
 
 		// closed course (ENGL 1B after passing ENGL 2) can never be taken, so later courses cannot really count on it.
 		// Refusing would trap it in plan, so it goes, and message names later courses that need a replacement.
-		String conflict = new CourseExclusionDao().load(connection).findConflict(entry.getCourseId(),
-				new CompletedDao().findPassedIds(connection, studentId), List.of());
+		Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
+		String conflict = new CourseExclusionDao().load(connection).findConflict(entry.getCourseId(), passedIds,
+				List.of());
 		if (conflict != null) {
 			planEntryDao.delete(connection, studentId, planEntryId);
 			String message = course.getCode() + " removed from " + session.getLabel() + ".";
@@ -289,7 +290,9 @@ public class PlanService {
 			for (PlanTerm term : terms) {
 				addWarnings(studentId, term, courses);
 				addClosedWarning(studentId, term, exclusions, passedIds);
-				addMissingWarning(studentId, term, courses, groups, placements, udRule, exclusions, passedIds);
+				// closed saved row (ENGL 1B after passing ENGL 2) gives later courses no credit, so they show as missing
+				addMissingWarning(studentId, term, exclusions.withoutClosed(courses, passedIds, 0), groups, placements,
+						udRule, exclusions, passedIds);
 				if (gradTermId != null && gradTermId == term.getTermId()) {
 					term.markGradTerm();
 				}
