@@ -270,6 +270,10 @@ public class PlanService {
 	private void addClosedWarning(int studentId, PlanTerm term, CourseExclusions exclusions, Set<Integer> passedIds) {
 		List<String> sentences = new ArrayList<>();
 		for (PlannedCourse course : term.getCourses()) {
+			// course already passed stays in plan with Completed tick, nothing left to warn about
+			if (passedIds.contains(course.getCourseId())) {
+				continue;
+			}
 			// planned list left empty, add rules keep two closing courses out of one plan
 			String conflict = exclusions.findConflict(course.getCourseId(), passedIds, List.of());
 			if (conflict != null) {
@@ -294,7 +298,9 @@ public class PlanService {
 		PrerequisiteCheck check = new PrerequisiteCheck();
 		List<String> sentences = new ArrayList<>();
 		for (PlannedCourse course : term.getCourses()) {
-			if (exclusions.findConflict(course.getCourseId(), passedIds, List.of()) != null) {
+			// passed course (Completed ticked while still in plan) needs nothing more, closed one has its own warning
+			if (passedIds.contains(course.getCourseId())
+					|| exclusions.findConflict(course.getCourseId(), passedIds, List.of()) != null) {
 				continue;
 			}
 			List<String> missing = check.findMissing(course.getCourseId(), course.getTermOrder(), groups, allCourses,

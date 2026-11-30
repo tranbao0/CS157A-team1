@@ -111,7 +111,8 @@ public class PlanGenerator {
 		// saved course a later Completed tick closed stays in plan, so preview warns to remove it
 		for (PlannedCourse row : saved) {
 			String conflict = exclusions.findConflict(row.getCourseId(), passedIds, List.of());
-			if (conflict != null) {
+			// a saved course already passed is done, so it needs no warning even when the other one is passed too
+			if (conflict != null && !passedIds.contains(row.getCourseId())) {
 				plan.getWarnings().add(conflict + " Remove " + row.getCode() + " from your plan for "
 						+ row.getTermLabel() + ".");
 			}

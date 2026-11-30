@@ -217,6 +217,28 @@ class PlanGeneratorTest {
 						Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair)));
 	}
 
+	// ENGR 100W (45) takes ENGL 1B or ENGL 2. Roadmap already has ENGL 1B in the same term, so suggesting
+	// ENGL 2 earlier would let ENGR 100W move up, but ENGL 1B closes ENGL 2, so it must never be suggested.
+	@Test
+	void neverSuggestsPrerequisiteThatRoadmapCourseCloses() {
+		PrerequisiteGroup engr100w = new PrerequisiteGroup(100, 45);
+		engr100w.addOption(37, "ENGL 1B");
+		engr100w.addOption(66, "ENGL 2");
+		// ENGL 1B waits for ENGL 1A (22), so roadmap alone puts ENGL 1B in term 2 and ENGR 100W in term 3
+		PrerequisiteGroup engl1b = new PrerequisiteGroup(101, 37);
+		engl1b.addOption(22, "ENGL 1A");
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				22, geCourse(22, "ENGL", "1A", "1A", "3"),
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				45, geCourse(45, "ENGR", "100W", null, "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"));
+		List<String> rows = describe(PlanGenerator.mapCourses(
+				List.of(required(22, 1), required(37, 1), required(45, 1)), sessions(),
+				List.of(), List.of(engr100w, engl1b), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(),
+				englPair));
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
 	@Test
 	void warnsAboutSavedCourseThatPassedCourseNowCloses() {
 		Map<Integer, TranscriptCourse> catalog = Map.of(
