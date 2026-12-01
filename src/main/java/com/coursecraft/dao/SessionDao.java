@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.List;
 
 import com.coursecraft.model.SessionInfo;
 
@@ -89,5 +91,29 @@ public class SessionDao {
 						rs.getInt("term_order"));
 			}
 		}
+	}
+
+	// lists every session in time order for admin section add/edit dropdown
+	public List<SessionInfo> findAll(Connection connection) throws SQLException {
+		String sql = "SELECT se.session_id, se.term_id, t.season, "
+				+ "       CONCAT(t.season, ' ', t.year) AS term_label, "
+				+ "       CASE WHEN se.name = 'Regular' "
+				+ "            THEN CONCAT(t.season, ' ', t.year) "
+				+ "            ELSE CONCAT(t.season, ' ', t.year, ' (', se.name, ')') "
+				+ "       END AS label, "
+				+ "       t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') AS term_order "
+				+ "FROM sessions se JOIN terms t ON t.term_id = se.term_id "
+				+ "ORDER BY term_order, se.session_id";
+
+		List<SessionInfo> sessions = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql);
+				ResultSet rs = statement.executeQuery()) {
+			while (rs.next()) {
+				sessions.add(new SessionInfo(rs.getInt("session_id"), rs.getInt("term_id"),
+						rs.getString("season"), rs.getString("label"), rs.getString("term_label"),
+						rs.getInt("term_order")));
+			}
+		}
+		return sessions;
 	}
 }

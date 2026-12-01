@@ -84,4 +84,20 @@ public class CourseDao {
 		}
 		return areas;
 	}
+
+	// lists every course in subject/number order for admin section add/edit dropdown
+	public List<Course> findAll(Connection connection) throws SQLException {
+		String sql = "SELECT course_id, CONCAT(subject, ' ', course_number) AS code, units "
+				+ "FROM courses "
+				+ "ORDER BY subject, CAST(course_number AS UNSIGNED), course_number";
+
+		List<Course> courses = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql);
+				ResultSet rs = statement.executeQuery()) {
+			while (rs.next()) {
+				courses.add(new Course(rs.getInt("course_id"), rs.getString("code"), rs.getDouble("units")));
+			}
+		}
+		return courses;
+	}
 }
