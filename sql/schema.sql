@@ -39,10 +39,13 @@ CREATE TABLE sessions (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One GE area, e.g. 1A Written Communication I.
+-- courses_needed: how many courses of this area meet it, Area 4 needs 2.
 CREATE TABLE ge_areas (
-  code VARCHAR(8),
-  name VARCHAR(120) NOT NULL,
-  PRIMARY KEY (code)
+  code           VARCHAR(8),
+  name           VARCHAR(120) NOT NULL,
+  courses_needed INT          NOT NULL DEFAULT 1,
+  PRIMARY KEY (code),
+  CHECK (courses_needed >= 1)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One catalog course. CS 157A is one row, many sections.
@@ -111,7 +114,7 @@ CREATE TABLE roadmaps (
   FOREIGN KEY (major_id) REFERENCES majors (major_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
--- One course a roadmap requires.
+-- One course every student on this roadmap must take.
 -- suggested_term_position: 1 = first term, 8 = last term.
 CREATE TABLE requires_course (
   roadmap_id              INT NOT NULL,
@@ -130,6 +133,75 @@ CREATE TABLE requires_ge_area (
   PRIMARY KEY (roadmap_id, ge_area_code),
   FOREIGN KEY (roadmap_id)   REFERENCES roadmaps (roadmap_id),
   FOREIGN KEY (ge_area_code) REFERENCES ge_areas (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One set of courses that meets GE areas only when every course in it is passed,
+-- and only for listed majors, e.g. CMPE senior design sequence meets UD3 and UD4 for CMPE and SE.
+-- Its courses keep ge_area_code NULL, since none meets an area alone.
+CREATE TABLE ge_sequences (
+  sequence_id INT,
+  name        VARCHAR(120) NOT NULL,
+  PRIMARY KEY (sequence_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One course of a GE sequence.
+CREATE TABLE ge_sequence_courses (
+  sequence_id INT NOT NULL,
+  course_id   INT NOT NULL,
+  PRIMARY KEY (sequence_id, course_id),
+  FOREIGN KEY (sequence_id) REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (course_id)   REFERENCES courses (course_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One GE area a completed sequence meets.
+CREATE TABLE ge_sequence_areas (
+  sequence_id  INT        NOT NULL,
+  ge_area_code VARCHAR(8) NOT NULL,
+  PRIMARY KEY (sequence_id, ge_area_code),
+  FOREIGN KEY (sequence_id)  REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (ge_area_code) REFERENCES ge_areas (code)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One major whose students get GE credit from a sequence.
+CREATE TABLE ge_sequence_majors (
+  sequence_id INT NOT NULL,
+  major_id    INT NOT NULL,
+  PRIMARY KEY (sequence_id, major_id),
+  FOREIGN KEY (sequence_id) REFERENCES ge_sequences (sequence_id),
+  FOREIGN KEY (major_id)    REFERENCES majors (major_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One elective rule for a roadmap, e.g. "Major Electives (17 units)".
+CREATE TABLE elective_groups (
+  group_id    INT,
+  roadmap_id  INT          NOT NULL,
+  name        VARCHAR(120) NOT NULL,
+  min_units   REAL,
+  min_courses INT,
+  PRIMARY KEY (group_id),
+  FOREIGN KEY (roadmap_id) REFERENCES roadmaps (roadmap_id),
+  CHECK (min_units IS NULL OR min_units > 0),
+  CHECK (min_courses IS NULL OR min_courses > 0)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One course that counts toward an elective group. A course can belong to multiple groups.
+CREATE TABLE elective_group_courses (
+  group_id  INT NOT NULL,
+  course_id INT NOT NULL,
+  PRIMARY KEY (group_id, course_id),
+  FOREIGN KEY (group_id)  REFERENCES elective_groups (group_id),
+  FOREIGN KEY (course_id) REFERENCES courses (course_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One suggested elective placeholder slot in a roadmap term.
+CREATE TABLE elective_slots (
+  slot_id                 INT,
+  group_id                INT  NOT NULL,
+  suggested_term_position INT  NOT NULL,
+  units                   REAL NOT NULL,
+  PRIMARY KEY (slot_id),
+  FOREIGN KEY (group_id) REFERENCES elective_groups (group_id),
+  CHECK (units > 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One placement result SJSU gives new students, e.g. Math Enrollment Category M-II.
@@ -190,6 +262,17 @@ CREATE TABLE group_accepts_category (
   FOREIGN KEY (group_id)      REFERENCES prerequisite_groups (group_id),
   FOREIGN KEY (category_code) REFERENCES placement_categories (code),
   CHECK (min_ppa_score BETWEEN 0 AND 100)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- One course that is not open to students who completed another course,
+-- e.g. ENGL 2 is not open to students who completed ENGL 1B. Each direction is its own row.
+CREATE TABLE course_exclusions (
+  course_id          INT NOT NULL,
+  excluded_course_id INT NOT NULL,
+  PRIMARY KEY (course_id, excluded_course_id),
+  FOREIGN KEY (course_id)          REFERENCES courses (course_id),
+  FOREIGN KEY (excluded_course_id) REFERENCES courses (course_id),
+  CHECK (course_id <> excluded_course_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- One placement category student holds. App keeps at most one per kind (Math, Writing).

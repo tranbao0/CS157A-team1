@@ -22,6 +22,7 @@
   }
 
   function add(btn) {
+    var hadFocus = document.activeElement === btn;
     // body is form-encoded, so servlet reads it with getParameter like normal form
     var body = new URLSearchParams();
     body.append('courseId', btn.getAttribute('data-course-id'));
@@ -57,7 +58,7 @@
         // plan-summary.js listens for this and reloads plan card
         document.dispatchEvent(new CustomEvent('plan-changed'));
       } else {
-        refreshAvailability();
+        refreshAvailability(btn, hadFocus);
       }
 
       // 200, 400, 409 and 422 come with JSON message from PlanAddServlet, 500 is HTML error page
@@ -72,7 +73,7 @@
     }).catch(function () {
       // fetch only lands here when request never got answer
       stopBusy(btn);
-      refreshAvailability();
+      refreshAvailability(btn, hadFocus);
       window.showToast('Could not reach server, check connection and try again.', 'error');
     });
   }
@@ -85,10 +86,19 @@
     if (!button.disabled && button.getAttribute('aria-disabled') !== 'true') { add(button); }
   });
   var refreshVersion = 0;
-  function refreshAvailability() {
+  function refreshAvailability(submittedButton, hadFocus) {
+    if (document.querySelector('#catalog-results[aria-busy="true"]')) { return; }
     var version = ++refreshVersion;
     var activeId = null;
-    var active = document.activeElement.closest('[data-plan-action]');
+    var focused = document.activeElement;
+    var focusedButton = focused.closest('.js-plan-add');
+    if (hadFocus && focused === document.body) {
+      focusedButton = submittedButton;
+    }
+    var active = focused.closest('[data-plan-action]');
+    if (!active && focusedButton) {
+      active = focusedButton.closest('[data-plan-action]');
+    }
     if (active) { activeId = active.id; }
     document.querySelectorAll('.js-plan-add').forEach(function (button) { button.disabled = true; });
     fetch(window.location.href, { cache: 'no-store', headers: { 'Accept': 'text/html' } })
@@ -121,13 +131,18 @@
             reason.tabIndex = 0;
             action.appendChild(reason);
           }
-          button.disabled = true;
-          button.setAttribute('aria-disabled', 'true');
-          button.setAttribute('aria-describedby', reason.id);
           reason.textContent = 'Could not check prerequisites. Reload the page to try again.';
+          var currentFocus = document.activeElement;
+          button.closest('.plan-action__form').remove();
+          if (action.id === activeId && (currentFocus === button || currentFocus === document.body)) {
+            reason.focus({ preventScroll: true });
+          }
         });
       });
   }
+  document.addEventListener('catalog-swapped', function () {
+    refreshVersion++;
+  });
   document.addEventListener('plan-changed', refreshAvailability);
   window.addEventListener('pageshow', function (event) {
     if (event.persisted) { refreshAvailability(); }

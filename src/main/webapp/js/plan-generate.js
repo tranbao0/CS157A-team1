@@ -1,6 +1,14 @@
 (function () {
   'use strict';
 
+  var emptyMessages = {
+    noMajor: ['Choose your major on ', ' to generate a plan.'],
+    partialRoadmap: ['CourseCraft does not have your major\'s full roadmap yet. Add courses from the catalog, or change your major on ', ' if you picked the wrong one.'],
+    nothingLeft: ['Every course on your roadmap is already completed or in My plan.']
+  };
+  var defaultEmptyMessage = 'No courses to add yet.';
+  var profileLinkText = 'Profile';
+
   var form = document.getElementById('plan-generate');
   var status = document.getElementById('plan-preview-status');
   var results = document.getElementById('plan-terms');
@@ -193,7 +201,41 @@
     results.appendChild(section);
   }
 
+  // plan-wide warnings, like a saved course that a Completed course now closes (ENGL 1B after ENGL 2)
+  function showWarnings(warnings) {
+    var section = markPreview(element('section', 'plan-preview-term'));
+    var title = element('h2', 'tx-section__title', 'Check your saved plan');
+    title.id = 'preview-warnings';
+    section.setAttribute('aria-labelledby', title.id);
+    section.appendChild(title);
+    for (var i = 0; i < warnings.length; i++) {
+      var box = element('div', 'plan-warn plan-warn--closed');
+      box.appendChild(element('p', 'plan-warn__text', warnings[i]));
+      section.appendChild(box);
+    }
+    // first in results, so it sits right under preview status instead of after every saved term
+    results.insertBefore(section, results.firstChild);
+  }
+
+  function showEmptyReason(reason) {
+    if (!Object.hasOwn(emptyMessages, reason)) {
+      status.textContent = defaultEmptyMessage;
+      return;
+    }
+    var message = emptyMessages[reason];
+    status.textContent = message[0];
+    if (message.length > 1) {
+      var link = element('a', 'course-link', profileLinkText);
+      link.href = form.dataset.profileUrl;
+      status.append(link, message[1]);
+    }
+  }
+
   function showPreview(data) {
+    var hasWarnings = data.warnings && data.warnings.length > 0;
+    if (hasWarnings) {
+      showWarnings(data.warnings);
+    }
     for (var i = 0; i < data.terms.length; i++) {
       showTerm(data.terms[i]);
       for (var j = 0; j < data.terms[i].entries.length; j++) {
@@ -207,10 +249,15 @@
       showUnplaced(data.unplaced);
     }
     if (data.terms.length === 0 && data.unplaced.length === 0) {
-      status.textContent = 'No courses to add yet.';
+      // warning-only preview points to the warning, otherwise server's empty reason says why nothing was added
+      if (hasWarnings) {
+        status.textContent = 'No courses to add. Check your saved plan below.';
+      } else {
+        showEmptyReason(data.emptyReason);
+      }
     }
-    // Cancel shows for any preview, Save only when there is something to save
-    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0;
+    // Cancel shows for any preview, warning-only one too, Save only when there is something to save
+    actions.hidden = data.terms.length === 0 && data.unplaced.length === 0 && !hasWarnings;
     saveButton.hidden = proposals.length === 0;
     window.CourseCraftWarnings.sync();
   }

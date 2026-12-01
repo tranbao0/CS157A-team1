@@ -11,6 +11,8 @@
 						<span class="tx-meta">
 							<c:choose>
 								<c:when test="${area.fulfilled}">Met by <c:out value="${area.fulfilledByCode}"/></c:when>
+								<%-- Area 4 needs 2 courses, so one passed course shows progress instead --%>
+								<c:when test="${not empty area.progressText}"><c:out value="${area.progressText}"/></c:when>
 								<c:otherwise>Not met yet</c:otherwise>
 							</c:choose>
 						</span>

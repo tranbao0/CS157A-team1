@@ -7,6 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,10 +24,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mindrot.jbcrypt.BCrypt;
 
+import com.coursecraft.util.Db;
 import com.coursecraft.util.Passwords;
 
 /*
- * Reads sql/seed.sql as plain text, no database needed.
+ * Reads sql/seed.sql as plain text and checks seed integrity rules against MySQL.
  * Run from repo root (Eclipse does this by default).
  * Every sample student should sign in with password123.
  */
@@ -74,28 +79,22 @@ class SeedDataTest {
 
 	// transcript GE rows, roadmap GE status, and plan GE picks need courses in every area.
 	// SJSU lists only two Area 1A courses (ENGL 1A, ENGL 1AS), every other area needs three.
-	// Engineering capstone courses count for UD3 and UD4 only as a sequence, so they are not counted.
+	// Engineering capstone courses have no area of their own, they count only as GE sequence.
 	@Test
 	void everyGeAreaHasEnoughCourses() throws IOException {
 		String seed = Files.readString(Path.of("sql", "seed.sql"));
-		Set<String> capstones = Set.of("CMPE 195A", "CMPE 195B", "ENGR 195A", "ENGR 195B");
 
 		Map<String, Integer> counts = new TreeMap<>();
-		Matcher areas = Pattern.compile("^\\s*\\('([^']+)',\\s*'[^']+'\\)", Pattern.MULTILINE)
+		Matcher areas = Pattern.compile("^\\s*\\('([^']+)',\\s*'[^']+',\\s*\\d+\\)", Pattern.MULTILINE)
 				.matcher(insertBlock(seed, "ge_areas"));
 		while (areas.find()) {
 			counts.put(areas.group(1), 0);
 		}
 		assertFalse(counts.isEmpty(), "no GE areas found in seed.sql");
 
-		// courses row starts (id, 'subject', 'number', and ends with ge_area_code, NULL or 'code'
-		Matcher courses = Pattern.compile(
-				"^\\s*\\(\\d+,\\s*'([^']+)',\\s*'([^']+)',.*,\\s*(?:NULL|'([^']+)')\\)[,;]", Pattern.MULTILINE)
-				.matcher(insertBlock(seed, "courses"));
-		while (courses.find()) {
-			String code = courses.group(1) + " " + courses.group(2);
-			String area = courses.group(3);
-			if (area != null && !capstones.contains(code)) {
+		Map<Integer, String> courseAreas = readCourseAreas(seed);
+		for (String area : courseAreas.values()) {
+			if (area != null) {
 				assertTrue(counts.containsKey(area), "course has unknown GE area: " + area);
 				counts.put(area, counts.get(area) + 1);
 			}
@@ -111,6 +110,35 @@ class SeedDataTest {
 		}
 	}
 
+	// GE sequence course meets its areas only with rest of sequence, so it must have no GE area of its own
+	@Test
+	void geSequenceCoursesHaveNoAreaOfTheirOwn() throws IOException {
+		String seed = Files.readString(Path.of("sql", "seed.sql"));
+		Map<Integer, String> courseAreas = readCourseAreas(seed);
+
+		Matcher rows = Pattern.compile("\\((\\d+),\\s*(\\d+)\\)").matcher(insertBlock(seed, "ge_sequence_courses"));
+		int found = 0;
+		while (rows.find()) {
+			int courseId = Integer.parseInt(rows.group(2));
+			assertTrue(courseAreas.containsKey(courseId), "GE sequence lists unknown course " + courseId);
+			assertEquals(null, courseAreas.get(courseId), "GE sequence course " + courseId + " has its own GE area");
+			found++;
+		}
+		assertTrue(found > 0, "no GE sequence courses found in seed.sql");
+	}
+
+	// course ID -> ge_area_code (null for NULL), courses row starts (id, 'subject', 'number', and ends with area
+	private static Map<Integer, String> readCourseAreas(String seed) {
+		Map<Integer, String> areas = new TreeMap<>();
+		Matcher courses = Pattern.compile(
+				"^\\s*\\((\\d+),\\s*'[^']+',\\s*'[^']+',.*,\\s*(?:NULL|'([^']+)')\\)[,;]", Pattern.MULTILINE)
+				.matcher(insertBlock(seed, "courses"));
+		while (courses.find()) {
+			areas.put(Integer.parseInt(courses.group(1)), courses.group(2));
+		}
+		return areas;
+	}
+
 	// text of one INSERT INTO table statement, up to its closing semicolon
 	private static String insertBlock(String seed, String table) {
 		int start = seed.indexOf("INSERT INTO " + table + " ");
@@ -123,5 +151,37 @@ class SeedDataTest {
 	void everyHashIsDifferent() {
 		Set<String> unique = new HashSet<>(hashes);
 		assertEquals(hashes.size(), unique.size());
+	}
+
+	// slot units of a group must add up to its min_units when min_units is set
+	@Test
+	void electiveSlotUnitsMatchGroupMinUnits() throws SQLException {
+		String sql = "SELECT eg.group_id, eg.name, eg.min_units, COALESCE(SUM(es.units), 0) AS slot_units "
+				+ "FROM elective_groups eg "
+				+ "LEFT JOIN elective_slots es ON es.group_id = eg.group_id "
+				+ "WHERE eg.min_units IS NOT NULL "
+				+ "GROUP BY eg.group_id, eg.name, eg.min_units "
+				+ "HAVING ABS(eg.min_units - COALESCE(SUM(es.units), 0)) > 0.001";
+
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			assertFalse(rs.next(), "Found elective group where slot units do not equal min_units");
+		}
+	}
+
+	// no course is both required and in an elective group of the same roadmap
+	@Test
+	void noCourseBothRequiredAndInElectiveGroupOfSameRoadmap() throws SQLException {
+		String sql = "SELECT rc.roadmap_id, rc.course_id, eg.group_id "
+				+ "FROM requires_course rc "
+				+ "JOIN elective_groups eg ON eg.roadmap_id = rc.roadmap_id "
+				+ "JOIN elective_group_courses egc ON egc.group_id = eg.group_id AND egc.course_id = rc.course_id";
+
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			assertFalse(rs.next(), "Found course both required and in an elective group on same roadmap");
+		}
 	}
 }

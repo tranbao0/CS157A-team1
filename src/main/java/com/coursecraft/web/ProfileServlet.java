@@ -1,10 +1,13 @@
 package com.coursecraft.web;
 
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 
+import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.model.StudentProfile;
 import com.coursecraft.service.ProfileService;
+import com.coursecraft.util.Db;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -91,7 +94,7 @@ public class ProfileServlet extends HttpServlet {
 		try {
 			current = service.load(studentId);
 			if (error == null) {
-				error = service.check(submitted, current.getGradTermId());
+				error = service.check(submitted, current.getGradTermId(), current.getRoadmapId());
 			}
 			if (error == null) {
 				service.save(studentId, submitted);
@@ -120,17 +123,21 @@ public class ProfileServlet extends HttpServlet {
 	}
 
 	/*
-	 * Loads dropdown lists and forwards to form.
-	 * shown fills fields, saved is what is on file (its grad term stays in term list even when over).
-	 * ppaText keeps typed PPA text after error, since text that is not number cannot live in Integer.
+	 Loads dropdown lists and forwards to form.
+	 shown fills fields, saved keeps student's grad term and roadmap available in dropdowns.
+	 ppaText keeps typed PPA text after error, since text that is not number cannot live in Integer.
 	 */
 	private void showForm(HttpServletRequest request, HttpServletResponse response, StudentProfile shown,
 			StudentProfile saved, String ppaText, String error) throws ServletException, IOException {
 		ProfileService service = new ProfileService();
+		int studentId = (Integer) request.getSession().getAttribute("studentId");
 		try {
-			request.setAttribute("roadmaps", service.listRoadmaps());
+			request.setAttribute("roadmaps", service.listRoadmaps(saved.getRoadmapId()));
 			request.setAttribute("terms", service.listTerms(saved.getGradTermId()));
 			request.setAttribute("categories", service.listCategories());
+			try (Connection connection = Db.getConnection()) {
+				request.setAttribute("placementCovered", new PrerequisiteDao().isPlacementCovered(connection, studentId));
+			}
 		} catch (SQLException e) {
 			throw new ServletException("Could not load profile.", e);
 		}

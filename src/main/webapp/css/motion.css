@@ -81,15 +81,8 @@ html:active-view-transition-type(from-road):has(svg.road)::view-transition-new(r
   head.jspf sets .road-held when last page also drew road art, so road shows finished
   instead of walking dot again on every click. First arrival still plays whole walk.
 */
-html.road-held .road__trail-edge,
-html.road-held .road__trail,
-html.road-held .road__done,
-html.road-held .road__you path {
+html.road-held .road__done {
   animation: none;
-}
-/* no walk to wait for, so steady pulse starts right away */
-html.road-held .road__you-pulse {
-  animation-delay: 0s;
 }
 
 /* reduced motion keeps crossfade but drops movement */

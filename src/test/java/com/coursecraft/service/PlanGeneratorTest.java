@@ -15,6 +15,7 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import com.coursecraft.model.GeSequence;
 import com.coursecraft.model.GeneratedPlan;
 import com.coursecraft.model.PlannedCourse;
 import com.coursecraft.model.PrerequisiteGroup;
@@ -47,11 +48,10 @@ class PlanGeneratorTest {
 				4, geCourse(4, "CS", "4", "3B", "3"),
 				10, geCourse(10, "CS", "10", "1A", "3"),
 				11, geCourse(11, "CS", "11", "4", "3"),
-				12, geCourse(12, "CS", "12", "5C", "1"),
-				13, geCourse(13, "CS", "13", "UD3", "3"));
+				12, geCourse(12, "CS", "12", "5C", "1"));
 		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("1A", "", "Placement (W-I)", true),
 				new RoadmapGeStatus("4", "", "HIST 15", true), openArea("3A"), openArea("3B"),
-				openArea("5A"), openArea("5C"), openArea("UD3"), openArea("6"));
+				openArea("5A"), openArea("5C"), openArea("6"));
 		assertEquals(List.of("7:3", "7:4*", "9:1"),
 				geSchedule(List.of(required(1, 1), required(3, 1)), List.of(planned(2, 20264)),
 						List.of(group(1, 4)), catalog, Map.of(), areas));
@@ -169,6 +169,280 @@ class PlanGeneratorTest {
 		assertEquals(List.of("1:Needs upper division standing (60 units passed or planned before this term, "
 				+ "57 so far), and core GE Area 1A first."), describe(PlanGenerator.mapCourses(roadmap, sessions(),
 						List.of(), List.of(), Map.of(), rule, Map.of(), Map.of(), List.of(openArea("1A")))));
+	}
+
+	@Test
+	void skipsOtherMajorCourseWhenPickingUpperDivisionGe() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "UD3", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "UD3", 11, "UD3"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		assertEquals(List.of("7:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), rule, catalog, Map.of(), List.of(openArea("UD3")), Set.of(10))));
+	}
+
+	@Test
+	void skipsOtherMajorCourseWhenPickingCoreGe() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1B", "3"),
+				11, geCourse(11, "CS", "11", "1B", "3"));
+		assertEquals(List.of("7:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
+	}
+
+	// 37 = ENGL 1B and 66 = ENGL 2 close each other, like course_exclusions in seed
+	private final CourseExclusions englPair = new CourseExclusions(
+			Map.of(37, Set.of(66), 66, Set.of(37)), Map.of(37, "ENGL 1B", 66, "ENGL 2"));
+
+	@Test
+	void skipsGeOptionThatWaitingRoadmapCourseCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"),
+				24, geCourse(24, "PHIL", "57", "1B", "3"));
+		// ENGL 2 sorts before PHIL 57, but roadmap's ENGL 1B closes it
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(), englPair));
+		assertTrue(rows.contains("7:24*"), rows.toString());
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
+	@Test
+	void listsRoadmapCourseThatPassedCourseClosesAsUnplaced() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		assertEquals(List.of("37:ENGL 1B is not open to students who completed ENGL 2."),
+				describe(PlanGenerator.mapCourses(List.of(required(37, 1)), sessions(), List.of(), List.of(),
+						Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair)));
+	}
+
+	// ENGR 100W (45) takes ENGL 1B or ENGL 2. Roadmap already has ENGL 1B in the same term, so suggesting
+	// ENGL 2 earlier would let ENGR 100W move up, but ENGL 1B closes ENGL 2, so it must never be suggested.
+	@Test
+	void neverSuggestsPrerequisiteThatRoadmapCourseCloses() {
+		PrerequisiteGroup engr100w = new PrerequisiteGroup(100, 45);
+		engr100w.addOption(37, "ENGL 1B");
+		engr100w.addOption(66, "ENGL 2");
+		// ENGL 1B waits for ENGL 1A (22), so roadmap alone puts ENGL 1B in term 2 and ENGR 100W in term 3
+		PrerequisiteGroup engl1b = new PrerequisiteGroup(101, 37);
+		engl1b.addOption(22, "ENGL 1A");
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				22, geCourse(22, "ENGL", "1A", "1A", "3"),
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				45, geCourse(45, "ENGR", "100W", null, "3"),
+				66, geCourse(66, "ENGL", "2", "1B", "3"));
+		List<String> rows = describe(PlanGenerator.mapCourses(
+				List.of(required(22, 1), required(37, 1), required(45, 1)), sessions(),
+				List.of(), List.of(engr100w, engl1b), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(),
+				englPair));
+		assertFalse(rows.toString().contains(":66"), rows.toString());
+	}
+
+	// saved ENGL 1B is closed once ENGL 2 is passed, so it gives Area 3B nothing and preview picks PHIL 10 instead
+	@Test
+	void closedSavedCourseGivesNoGeCredit() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		List<String> rows = describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("3B")), Set.of(), englPair));
+		assertTrue(rows.toString().contains(":32*"), rows.toString());
+
+		// without ENGL 2 passed, saved ENGL 1B still covers 3B and nothing is picked
+		Map<Integer, TranscriptCourse> open = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				32, geCourse(32, "PHIL", "10", "3B", "3"));
+		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b),
+				List.of(), Map.of(), NO_UD_GE_RULE, open, Map.of(), List.of(openArea("3B")), Set.of(), englPair)));
+	}
+
+	@Test
+	void warnsAboutSavedCourseThatPassedCourseNowCloses() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				37, geCourse(37, "ENGL", "1B", "3B", "3"),
+				66, new TranscriptCourse(66, "ENGL", "2", "", "3", "1B", false, false, true));
+		PlannedCourse savedEngl1b = new PlannedCourse(1, 37, "ENGL 1B", "", 3, 9, "Spring 2027", "Spring", 20272, null);
+		GeneratedPlan plan = PlanGenerator.mapCourses(List.of(), sessions(), List.of(savedEngl1b), List.of(),
+				Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(), Set.of(), englPair);
+		assertEquals(List.of("ENGL 1B is not open to students who completed ENGL 2."
+				+ " Remove ENGL 1B from your plan for Spring 2027."), plan.getWarnings());
+	}
+
+	@Test
+	void picksTwoCoursesForAreaThatNeedsTwo() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "4", "3"),
+				11, geCourse(11, "CS", "11", "4", "3"),
+				12, geCourse(12, "CS", "12", "4", "3"));
+		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("4", "", null, true, 2, List.of()));
+		assertEquals(2, countPicks(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), areas)));
+	}
+
+	@Test
+	void picksOneMoreWhenAreaThatNeedsTwoHasOnePassed() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, new TranscriptCourse(10, "CS", "10", "", "3", "4", false, false, true),
+				11, geCourse(11, "CS", "11", "4", "3"),
+				12, geCourse(12, "CS", "12", "4", "3"));
+		List<RoadmapGeStatus> areas = List.of(new RoadmapGeStatus("4", "", null, true, 2, List.of("CS 10")));
+		assertEquals(1, countPicks(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), areas)));
+	}
+
+	@Test
+	void completedGeSequenceOnRoadmapCoversItsAreas() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				50, geCourse(50, "CMPE", "50", null, "2"),
+				51, geCourse(51, "ENGR", "51", null, "1"),
+				10, geCourse(10, "CS", "10", "UD3", "3"));
+		List<RoadmapCourse> roadmap = List.of(required(50, 1), required(51, 1));
+		List<GeSequence> sequence = List.of(new GeSequence(1, "Capstone", Set.of(50, 51), Set.of("UD3")));
+		// whole sequence on roadmap covers UD3, so no UD3 course gets picked
+		assertEquals(0, countPicks(PlanGenerator.mapCourses(roadmap, sessions(), List.of(), List.of(), Map.of(),
+				NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("UD3")), Set.of(), sequence)));
+		// half of sequence covers nothing, so UD3 still gets a pick
+		assertEquals(1, countPicks(PlanGenerator.mapCourses(List.of(required(50, 1)), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("UD3")), Set.of(), sequence)));
+	}
+
+	// suggested GE picks in plan, describe() marks them with *
+	private int countPicks(GeneratedPlan plan) {
+		int picks = 0;
+		for (String row : describe(plan)) {
+			if (row.endsWith("*")) {
+				picks++;
+			}
+		}
+		return picks;
+	}
+
+	@Test
+	void leavesAreaEmptyWhenItsOnlyCourseBelongsToAnotherMajor() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(10, geCourse(10, "CS", "10", "1B", "3"));
+		assertEquals(List.of(), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1B")), Set.of(10))));
+	}
+
+	@Test
+	void requiredCourseTakesRoomFromLastCoreArea() {
+		assertEquals(List.of("7:10*", "9:11*", "9:1", "11:12*"), coreGeSchedule(true));
+	}
+
+	@Test
+	void replacesDisplacedGePickOnlyInLaterTerms() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "ENGL", "1A", "1A", "3"),
+				11, geCourse(11, "COMM", "41", "1B", "3"),
+				12, geCourse(12, "COMM", "42", "1B", "2"));
+		GeneratedPlan plan = PlanGenerator.mapCourses(List.of(required(1, 1)), sessions(),
+				savedLoads(16, 14, 17), List.of(group(1, 10)), Map.of(1, List.of("W-I")),
+				NO_UD_GE_RULE, catalog, Map.of(), List.of(openArea("1A"), openArea("1B")));
+		assertEquals(List.of("7:10*", "9:1", "11:12*"), describe(plan));
+	}
+
+	@Test
+	void corePicksKeepTheirTermsWhenNoRequiredCourseWaits() {
+		assertEquals(List.of("7:10*", "9:12*", "9:11*"), coreGeSchedule(false));
+	}
+
+	private List<String> coreGeSchedule(boolean waiting) {
+		List<RoadmapCourse> courses = List.of();
+		if (waiting) {
+			courses = List.of(required(1, 1));
+		}
+		return describe(PlanGenerator.mapCourses(courses, sessions(), savedLoads(sessions(), 16, 13),
+				List.of(group(1, 10)), Map.of(1, List.of("W-I")), NO_UD_GE_RULE,
+				Map.of(10, geCourse(10, "ENGL", "1A", "1A", "3"),
+						11, geCourse(11, "COMM", "41", "1B", "3"),
+						12, geCourse(12, "COMM", "20", "1C", "3")),
+				Map.of(), List.of(openArea("1A"), openArea("1B"), openArea("1C"))));
+	}
+
+	@Test
+	void requiredCourseTakesRoomFromUpperDivisionPick() {
+		assertEquals(List.of("7:10*", "9:1", "11:12*"), upperDivisionGeSchedule(0, false));
+	}
+
+	@Test
+	void requiredCourseTakesRoomWhenTheUpperDivisionPickHasNoLaterTerm() {
+		assertEquals(List.of("7:10*", "9:1", "12:No room under 19 units by Fall 2027."),
+				upperDivisionGeSchedule(17, false));
+	}
+
+	@Test
+	void upperDivisionPickStaysWhenAPlacedCourseNeedsIt() {
+		assertEquals(List.of("7:10*", "9:12*", "11:2", "11:1"), upperDivisionGeSchedule(0, true));
+	}
+
+	private List<String> upperDivisionGeSchedule(int lastTermUnits, boolean dependent) {
+		List<RoadmapCourse> courses = new ArrayList<>();
+		List<PrerequisiteGroup> groups = List.of();
+		Map<Integer, List<String>> placements = Map.of();
+		if (dependent) {
+			courses.add(new RoadmapCourse(2, "ART", "2", "", "3", 1, "Major", false, null));
+			groups = List.of(group(2, 12));
+			placements = Map.of(2, List.of("W-I"));
+		}
+		courses.add(required(1, 1));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 12, "UD4"),
+				Map.of(1, 3.0, 10, 3.0, 12, 3.0, 20, 57.0), Set.of(20), Set.of(), Set.of("1A"), Set.of(1));
+		return describe(PlanGenerator.mapCourses(courses, sessions(), savedLoads(sessions(), 0, 14, lastTermUnits),
+				groups, placements, rule, Map.of(10, geCourse(10, "ENGL", "1A", "1A", "3"),
+						12, geCourse(12, "COMM", "174", "UD4", "3")),
+				Map.of(), List.of(openArea("1A"), openArea("UD4"))));
+	}
+
+	@Test
+	void picksUpperDivisionGeAfterCoreGeAndSixtyUnits() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1A", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 11, "UD3"),
+				Map.of(10, 3.0, 20, 57.0), Set.of(20), Set.of(), Set.of("1A"), Set.of());
+		assertEquals(List.of("7:10*", "9:11*"), describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(),
+				List.of(), Map.of(), rule, catalog, Map.of(), List.of(openArea("UD3"), openArea("1A")))));
+	}
+
+	@Test
+	void reservesUpperDivisionGeForWaitingRoadmapCourse() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				1, geCourse(1, "CS", "1", "UD3", "3"),
+				11, geCourse(11, "CS", "11", "UD3", "3"),
+				12, geCourse(12, "CS", "12", "UD4", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(1, "UD3", 11, "UD3", 12, "UD4"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		assertEquals(List.of("7:12*", "1:Needs CS 99 first."), describe(PlanGenerator.mapCourses(
+				List.of(required(1, 1)), sessions(), List.of(), List.of(group(1, 99)), Map.of(),
+				rule, catalog, Map.of(), List.of(openArea("UD3"), openArea("UD4")))));
+	}
+
+	@Test
+	void explainsUpperDivisionGeWithInsufficientUnits() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(
+				10, geCourse(10, "CS", "10", "1A", "3"),
+				11, geCourse(11, "CS", "11", "UD2/5", "3"),
+				12, geCourse(12, "CS", "12", "UD2/5", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 11, "UD2/5", 12, "UD2/5"),
+				Map.of(10, 3.0, 20, 56.0), Set.of(20), Set.of(), Set.of("1A"), Set.of());
+		assertEquals(List.of("7:10*", "11:Needs upper division standing "
+				+ "(60 units passed or planned before this term, 59 so far) first."),
+				describe(PlanGenerator.mapCourses(List.of(), sessions(), List.of(), List.of(), Map.of(),
+						rule, catalog, Map.of(), List.of(openArea("1A"), openArea("UD2/5")))));
+	}
+
+	@Test
+	void skipsEligibleUpperDivisionTermWhenPickWouldExceedUnitCap() {
+		Map<Integer, TranscriptCourse> catalog = Map.of(11, geCourse(11, "CS", "11", "UD4", "3"));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(11, "UD4"),
+				Map.of(20, 60.0), Set.of(20), Set.of(), Set.of(), Set.of());
+		GeneratedPlan plan = checkedPlan(List.of(), sessions(), savedLoads(17), List.of(), Map.of(),
+				catalog, Map.of(), List.of(openArea("UD4")), rule);
+		assertEquals(List.of("9:11*"), describe(plan));
 	}
 
 	@Test
@@ -762,8 +1036,14 @@ class PlanGeneratorTest {
 	private GeneratedPlan checkedPlan(List<RoadmapCourse> courses, List<SessionInfo> sessions, List<PlannedCourse> saved,
 			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, Map<Integer, TranscriptCourse> catalog,
 			Map<Integer, String> risks, List<RoadmapGeStatus> areas) {
+		return checkedPlan(courses, sessions, saved, groups, placements, catalog, risks, areas, NO_UD_GE_RULE);
+	}
+
+	private GeneratedPlan checkedPlan(List<RoadmapCourse> courses, List<SessionInfo> sessions, List<PlannedCourse> saved,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, Map<Integer, TranscriptCourse> catalog,
+			Map<Integer, String> risks, List<RoadmapGeStatus> areas, UpperDivisionGeRule udRule) {
 		GeneratedPlan plan = PlanGenerator.mapCourses(courses, sessions, saved, groups, placements,
-				NO_UD_GE_RULE, catalog, risks, areas);
+				udRule, catalog, risks, areas);
 		Set<Integer> geOptions = new HashSet<>();
 		for (RoadmapGeStatus area : areas) {
 			for (TranscriptCourse course : catalog.values()) {

@@ -180,7 +180,7 @@
       <circle class="pov__webcam" cx="400" cy="108" r="2"/>
       <rect x="219" y="114" width="362" height="190" rx="6" fill="url(#pov-screen)"/>
       <g clip-path="url(#pov-display-clip)">
-        <!-- inverse of zoom, so after zoom screen content lines up 1:1 with page -->
+        <%-- screen art scale cancels the laptop zoom --%>
         <g transform="translate(400 209) scale(.294118) translate(-400 -300)">
           <g class="pov__camera">
             <g transform="translate(0 -1848)">
@@ -191,7 +191,7 @@
             </g>
 
             <%-- id lets "you" dot follow this path, see .pov__you --%>
-            <path id="pov-road" class="pov__road" d="M 190 520 C 330 520, 460 525, 540 500 C 600 480, 600 395, 540 385 C 440 370, 330 375, 260 365 C 200 355, 200 255, 260 245 C 350 230, 460 235, 540 225 C 600 215, 600 115, 540 105 C 440 92, 330 95, 260 85 C 200 75, 200 -25, 260 -35 C 340 -48, 470 -45, 520 -70 C 570 -100, 560 -170, 470 -190 C 340 -220, 260 -230, 260 -300 C 260 -370, 520 -370, 520 -440 C 520 -500, 300 -505, 300 -565 C 300 -615, 470 -620, 470 -670 C 470 -710, 340 -715, 340 -755 C 340 -790, 430 -795, 420 -830 C 410 -880, 380 -940, 400 -1000 C 420 -1060, 400 -1120, 400 -1180 L 400 -1395"/>
+            <path id="pov-road" class="pov__road" pathLength="1" d="M 190 520 C 330 520, 460 525, 540 500 C 600 480, 600 395, 540 385 C 440 370, 330 375, 260 365 C 200 355, 200 255, 260 245 C 350 230, 460 235, 540 225 C 600 215, 600 115, 540 105 C 440 92, 330 95, 260 85 C 200 75, 200 -25, 260 -35 C 340 -48, 470 -45, 520 -70 C 570 -100, 560 -170, 470 -190 C 340 -220, 260 -230, 260 -300 C 260 -370, 520 -370, 520 -440 C 520 -500, 300 -505, 300 -565 C 300 -615, 470 -620, 470 -670 C 470 -710, 340 -715, 340 -755 C 340 -790, 430 -795, 420 -830 C 410 -880, 380 -940, 400 -1000 C 420 -1060, 400 -1120, 400 -1180 L 400 -1395"/>
             <g class="pov__todo">
               <circle cx="584.9" cy="442.8" r="11"/>
               <circle cx="216.4" cy="319.4" r="11"/>
@@ -210,9 +210,9 @@
             </g>
             <circle class="pov__start" cx="190" cy="520" r="8"/>
             <g transform="translate(584.9 442.8)"><g class="pov__done pov__done--1"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
-              <g transform="translate(216.4 319.4)"><g class="pov__done pov__done--2"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
-              <g transform="translate(578.5 195.2)"><g class="pov__done pov__done--3"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
-              <g transform="translate(215.2 30.0)"><g class="pov__done pov__done--4"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
+            <g transform="translate(216.4 319.4)"><g class="pov__done pov__done--2"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
+            <g transform="translate(578.5 195.2)"><g class="pov__done pov__done--3"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
+            <g transform="translate(215.2 30.0)"><g class="pov__done pov__done--4"><circle r="13"/><path d="M -5 .5 l 3.5 3.5 l 7 -7.5"/></g></g>
 
             <g transform="translate(0 -1848)">
               <g class="pov__paper">
@@ -329,6 +329,7 @@
     </g>
   </g>
 </svg>
+<script src="js/road-frame.js" defer></script>
 
 <%-- "home" matches no nav item, so no link shows as current page --%>
 <% request.setAttribute("navPage", "home"); %>

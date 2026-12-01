@@ -78,6 +78,7 @@
 	List<List<Map<String, String>>> groups = new ArrayList<>();
 	List<List<String>> groupPlacements = new ArrayList<>();
 	List<Map<String, String>> dependents = new ArrayList<>();
+	List<Map<String, String>> closedBy = new ArrayList<>();
 	Map<String, String> section = null;
 	Map<String, String> bottleneck = null;
 	boolean completed = false;
@@ -176,6 +177,13 @@
 					+ "AND pg.catalog_year = (SELECT MAX(pg2.catalog_year) FROM prerequisite_groups pg2 "
 					+ "                       WHERE pg2.course_id = pg.course_id AND pg2.catalog_year <= ?) "
 					+ "ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number", courseId, catalogYear);
+
+				// catalog "not open to students who completed", like ENGL 2 and ENGL 1B
+				closedBy = select(connection,
+					"SELECT c.course_id, c.subject, c.course_number "
+					+ "FROM course_exclusions ce JOIN courses c ON c.course_id = ce.excluded_course_id "
+					+ "WHERE ce.course_id = ? "
+					+ "ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number", courseId);
 
 				// active sections with latest enrollment snapshot, newest term first
 				List<Map<String, String>> sections = select(connection,
@@ -348,6 +356,15 @@ for (int g = 0; g < groups.size(); g++) {
 <% } %>
 <% } %>
 			</dd>
+
+<% if (!closedBy.isEmpty()) { %>
+			<dt>Not open to students who completed</dt>
+			<dd>
+<%   for (int i = 0; i < closedBy.size(); i++) {
+		Map<String, String> other = closedBy.get(i); %><% if (i > 0) { %> <em>or</em> <% } %><a class="course-link" href="<%= context %>/course.jsp?id=<%= esc(other.get("course_id")) %>"><%= esc(other.get("subject")) %> <%= esc(other.get("course_number")) %></a><%
+	} %>
+			</dd>
+<% } %>
 
 			<dt>Is a prerequisite for</dt>
 			<dd>

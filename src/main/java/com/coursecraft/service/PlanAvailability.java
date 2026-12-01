@@ -10,6 +10,7 @@ import java.util.Set;
 
 import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.CompletedDao;
+import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.GeRuleDao;
 import com.coursecraft.dao.SessionDao;
 import com.coursecraft.dao.PrerequisiteDao;
@@ -23,8 +24,11 @@ public class PlanAvailability {
     private boolean knownStudent;
     private List<PrerequisiteGroup> groups = List.of();
     private List<PlannedCourse> planned = List.of();
+    // planned rows that can count toward prerequisites, closed ones left out
+    private List<PlannedCourse> countable = List.of();
     private Map<Integer, List<String>> placements = Map.of();
     private UpperDivisionGeRule udRule;
+    private CourseExclusions exclusions = CourseExclusions.NONE;
     private final Set<Integer> completed = new HashSet<>();
     private final Set<Integer> inPlan = new HashSet<>();
     private final Map<Integer, Integer> sessionTerms = new HashMap<>();
@@ -63,6 +67,9 @@ public class PlanAvailability {
         completed.addAll(new CompletedDao().findPassedIds(connection, studentId));
         sessionTerms.putAll(new SessionDao().findOpenTermOrders(connection));
         udRule = new GeRuleDao().load(connection, studentId);
+        exclusions = new CourseExclusionDao().load(connection);
+        // closed saved row (ENGL 1B after passing ENGL 2) gives no credit, same as plan add
+        countable = exclusions.withoutClosed(planned, completed, 0);
     }
 
     public boolean hasStudent() {
@@ -82,15 +89,21 @@ public class PlanAvailability {
         if (!knownStudent) {
             return "No student account is available. Sign in again.";
         }
+        // closed course (ENGL 2 after ENGL 1B) cannot be fixed by planning or a section, so its reason comes first,
+        // also on course page of a course with no section yet
+        String conflict = exclusions.findConflict(courseId, completed, planned);
+        if (conflict != null) {
+            return conflict;
+        }
         if (!sessionTerms.containsKey(sessionId)) {
             return "No current or future session is available.";
         }
         String key = courseId + ":" + sessionId;
         if (!reasons.containsKey(key)) {
             List<String> missing = new PrerequisiteCheck().findMissing(courseId, sessionTerms.get(sessionId),
-                    groups, planned, placements);
+                    groups, countable, placements);
             // same UD GE rule plan add checks, so + Plan is off whenever add would refuse
-            missing.addAll(udRule.findMissing(courseId, sessionTerms.get(sessionId), planned, 0));
+            missing.addAll(udRule.findMissing(courseId, sessionTerms.get(sessionId), countable, 0));
             String reason = "";
             if (!missing.isEmpty()) {
                 reason = "Needs " + PrerequisiteCheck.joinMissing(missing) + " first.";
