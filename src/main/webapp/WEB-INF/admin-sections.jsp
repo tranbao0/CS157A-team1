@@ -8,21 +8,6 @@
 	<title>Admin Sections - CourseCraft</title>
 	<%@ include file="/WEB-INF/jspf/head.jspf" %>
 	<script src="${pageContext.request.contextPath}/js/header.js" defer></script>
-	<style>
-		.admin-wrap { max-width: 72rem; margin: 2rem auto 4rem; padding: 0 1.25rem; }
-		.admin-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
-		.admin-card { background: var(--surface, #fff); border: 1px solid var(--line, #d8dee8); border-radius: var(--r-md, 10px); padding: 1.25rem; margin-bottom: 1.5rem; }
-		.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .85rem; }
-		.admin-table-wrap { overflow-x: auto; }
-		.admin-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-		.admin-table th, .admin-table td { text-align: left; padding: .6rem .55rem; border-bottom: 1px solid var(--line, #e2e8f0); vertical-align: middle; }
-		.admin-table th { font-weight: 700; white-space: nowrap; }
-		.admin-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-		.admin-badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-		.admin-badge--active { background: #e6f4ea; color: #137333; }
-		.admin-badge--cancelled { background: #fce8e6; color: #a50e0e; }
-		.admin-muted { color: var(--ink-3, #5f6b7a); font-size: .85rem; }
-	</style>
 </head>
 <body>
 
@@ -151,7 +136,7 @@
 									<td><c:out value="${sec.type}"/></td>
 									<td><c:out value="${sec.modeOfInstruction}"/></td>
 									<td>
-										<span class="admin-badge ${sec.active ? 'admin-badge--active' : 'admin-badge--cancelled'}">
+											<span class="admin-badge <c:choose><c:when test='${sec.active}'>admin-badge--active</c:when><c:otherwise>admin-badge--cancelled</c:otherwise></c:choose>">
 											<c:out value="${sec.status}"/>
 										</span>
 									</td>

@@ -8,18 +8,6 @@
 	<title>Edit Section - CourseCraft</title>
 	<%@ include file="/WEB-INF/jspf/head.jspf" %>
 	<script src="${pageContext.request.contextPath}/js/header.js" defer></script>
-	<style>
-		.admin-wrap { max-width: 64rem; margin: 2rem auto 4rem; padding: 0 1.25rem; }
-		.admin-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
-		.admin-card { background: var(--surface, #fff); border: 1px solid var(--line, #d8dee8); border-radius: var(--r-md, 10px); padding: 1.25rem; margin-bottom: 1.5rem; }
-		.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .85rem; }
-		.admin-table-wrap { overflow-x: auto; }
-		.admin-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
-		.admin-table th, .admin-table td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--line, #e2e8f0); vertical-align: middle; }
-		.admin-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
-		.admin-num { width: 5.5rem; }
-		.admin-muted { color: var(--ink-3, #5f6b7a); font-size: .85rem; }
-	</style>
 </head>
 <body>
 
@@ -30,8 +18,8 @@
 <%@ include file="/WEB-INF/jspf/topbar.jspf" %>
 </header>
 
-<main class="admin-wrap" id="main">
-	<div class="admin-bar">
+<main class="admin-wrap admin-wrap--detail" id="main">
+	<div class="admin-bar admin-bar--detail">
 		<div>
 			<h1><c:out value="${section.courseCode}"/> &mdash; Section <c:out value="${section.sectionCode}"/></h1>
 			<p class="admin-muted">
@@ -128,22 +116,30 @@
 		<form method="post" action="${pageContext.request.contextPath}/admin/sections" class="stack">
 			<input type="hidden" name="action" value="addSnapshot">
 			<input type="hidden" name="sectionId" value="${section.sectionId}">
+			<c:set var="defaultCap" value="40"/>
+			<c:if test="${section.seatCapacity != null}"><c:set var="defaultCap" value="${section.seatCapacity}"/></c:if>
+			<c:set var="defaultEnr" value="0"/>
+			<c:if test="${section.enrolledCount != null}"><c:set var="defaultEnr" value="${section.enrolledCount}"/></c:if>
+			<c:set var="defaultOpen" value="40"/>
+			<c:if test="${section.openSeats != null}"><c:set var="defaultOpen" value="${section.openSeats}"/></c:if>
+			<c:set var="defaultWl" value="0"/>
+			<c:if test="${section.waitlistCount != null}"><c:set var="defaultWl" value="${section.waitlistCount}"/></c:if>
 			<div class="admin-grid">
 				<div class="field">
 					<label class="field__label" for="snap-cap">Seat capacity</label>
-					<input class="field__input" type="number" id="snap-cap" name="seatCapacity" min="0" value="${section.seatCapacity != null ? section.seatCapacity : 40}" required>
+					<input class="field__input" type="number" id="snap-cap" name="seatCapacity" min="0" value="${defaultCap}" required>
 				</div>
 				<div class="field">
 					<label class="field__label" for="snap-enr">Enrolled</label>
-					<input class="field__input" type="number" id="snap-enr" name="enrolledCount" min="0" value="${section.enrolledCount != null ? section.enrolledCount : 0}" required>
+					<input class="field__input" type="number" id="snap-enr" name="enrolledCount" min="0" value="${defaultEnr}" required>
 				</div>
 				<div class="field">
 					<label class="field__label" for="snap-open">Open seats</label>
-					<input class="field__input" type="number" id="snap-open" name="openSeats" min="0" value="${section.openSeats != null ? section.openSeats : 40}" required>
+					<input class="field__input" type="number" id="snap-open" name="openSeats" min="0" value="${defaultOpen}" required>
 				</div>
 				<div class="field">
 					<label class="field__label" for="snap-wl">Waitlist</label>
-					<input class="field__input" type="number" id="snap-wl" name="waitlistCount" min="0" value="${section.waitlistCount != null ? section.waitlistCount : 0}" required>
+					<input class="field__input" type="number" id="snap-wl" name="waitlistCount" min="0" value="${defaultWl}" required>
 				</div>
 			</div>
 			<div>

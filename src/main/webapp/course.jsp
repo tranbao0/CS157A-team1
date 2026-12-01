@@ -179,7 +179,7 @@
 
 				// active sections with latest enrollment snapshot, newest term first
 				List<Map<String, String>> sections = select(connection,
-					"SELECT s.section_id, s.session_id, s.section_code, s.class_number, "
+					"SELECT s.section_id, s.session_id, t.term_id, s.section_code, s.class_number, "
 					+ "       es.seat_capacity, es.open_seats, es.waitlist_count, "
 					+ "       CONCAT(t.season, ' ', t.year) AS term_label "
 					+ "FROM sections s "
@@ -203,12 +203,15 @@
 					section = sections.get(0);
 				}
 
-				// Latest risk level, same rule as the catalog.
-				List<Map<String, String>> bn = select(connection,
-					"SELECT b.risk_level "
-					+ "FROM bottleneck_scores b JOIN terms t ON t.term_id = b.term_id "
-					+ "WHERE b.course_id = ? ORDER BY t.term_id DESC, b.computed_at DESC LIMIT 1", courseId);
-				bottleneck = bn.isEmpty() ? null : bn.get(0);
+				// Current risk level for the active section's term, null if no active section or no snapshot.
+				if (section != null) {
+					String riskLevel = new com.coursecraft.dao.BottleneckScoreDao()
+							.findRiskLevel(connection, courseId, Integer.parseInt(section.get("term_id")));
+					if (riskLevel != null) {
+						bottleneck = new LinkedHashMap<>();
+						bottleneck.put("risk_level", riskLevel);
+					}
+				}
 
 				// Is it on this student's completed list as passed?
 				if (canEdit) {

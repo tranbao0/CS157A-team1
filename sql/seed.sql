@@ -761,13 +761,11 @@ INSERT INTO plan_entries (plan_entry_id, student_id, course_id, session_id, adde
   (96, 13, 64, 18, '2026-10-25 09:39:00');
 
 INSERT INTO bottleneck_scores (
-    score_id, course_id, term_id, computed_at,
+    course_id, term_id, computed_at,
     waitlist_count, total_capacity, section_count,
     dependent_course_count, risk_level, score
 )
--- High risk: waitlist ratio over 15% or more than four dependent courses.
 SELECT
-    (BaseStats.course_id * 100) + BaseStats.term_id AS score_id,
     BaseStats.course_id,
     BaseStats.term_id,
     '2026-10-24 10:00:00' AS computed_at,
@@ -775,9 +773,16 @@ SELECT
     BaseStats.total_capacity,
     BaseStats.section_count,
     BaseStats.dependent_course_count,
-    'High' AS risk_level,
-    ((BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) * 0.7)
-      + (BaseStats.dependent_course_count * 0.1) AS score
+    CASE
+        WHEN (BaseStats.total_capacity > 0 AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0.15)
+             OR BaseStats.dependent_course_count > 4 THEN 'High'
+        WHEN (BaseStats.total_capacity > 0 AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0)
+             OR BaseStats.dependent_course_count > 2 THEN 'Medium'
+        ELSE 'Low'
+    END AS risk_level,
+    (CASE WHEN BaseStats.total_capacity > 0
+          THEN (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) * 0.7
+          ELSE 0 END) + (BaseStats.dependent_course_count * 0.1) AS score
 FROM (
     SELECT
         c.course_id,
@@ -786,114 +791,19 @@ FROM (
         SUM(es.seat_capacity) AS total_capacity,
         COUNT(DISTINCT s.section_id) AS section_count,
         (SELECT COUNT(DISTINCT pg.course_id)
-         FROM counts_towards ct, prerequisite_groups pg
-         WHERE ct.group_id = pg.group_id AND ct.course_id = c.course_id) AS dependent_course_count
-    FROM courses c, sections s, sessions sess, enrollment_snapshots es,
-         (SELECT section_id, MAX(captured_at) AS max_time FROM enrollment_snapshots GROUP BY section_id) latest
-    WHERE c.course_id = s.course_id
-      AND s.session_id = sess.session_id
-      AND s.section_id = es.section_id
-      AND es.section_id = latest.section_id
-      AND es.captured_at = latest.max_time
-      AND sess.term_id = 7
-      AND s.status = 'Active'
+         FROM counts_towards ct
+         JOIN prerequisite_groups pg ON ct.group_id = pg.group_id
+         WHERE ct.course_id = c.course_id
+           AND pg.catalog_year = (SELECT MAX(pg2.catalog_year)
+                                  FROM prerequisite_groups pg2
+                                  WHERE pg2.course_id = pg.course_id)) AS dependent_course_count
+    FROM courses c
+    JOIN sections s ON c.course_id = s.course_id
+    JOIN sessions sess ON s.session_id = sess.session_id
+    JOIN enrollment_snapshots es ON s.section_id = es.section_id
+    JOIN (SELECT section_id, MAX(captured_at) AS max_time
+          FROM enrollment_snapshots GROUP BY section_id) latest
+      ON es.section_id = latest.section_id AND es.captured_at = latest.max_time
+    WHERE s.status = 'Active'
     GROUP BY c.course_id, sess.term_id
-) BaseStats
-WHERE (BaseStats.total_capacity > 0
-       AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0.15)
-   OR BaseStats.dependent_course_count > 4
-
-UNION
-
--- Medium risk: nonzero waitlist ratio or more than two dependent courses,
--- excluding courses already classified as high risk.
-SELECT
-    (BaseStats.course_id * 100) + BaseStats.term_id AS score_id,
-    BaseStats.course_id,
-    BaseStats.term_id,
-    '2026-10-24 10:00:00' AS computed_at,
-    BaseStats.waitlist_count,
-    BaseStats.total_capacity,
-    BaseStats.section_count,
-    BaseStats.dependent_course_count,
-    'Medium' AS risk_level,
-    ((BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) * 0.7)
-      + (BaseStats.dependent_course_count * 0.1) AS score
-FROM (
-    SELECT
-        c.course_id,
-        sess.term_id,
-        SUM(es.waitlist_count) AS waitlist_count,
-        SUM(es.seat_capacity) AS total_capacity,
-        COUNT(DISTINCT s.section_id) AS section_count,
-        (SELECT COUNT(DISTINCT pg.course_id)
-         FROM counts_towards ct, prerequisite_groups pg
-         WHERE ct.group_id = pg.group_id AND ct.course_id = c.course_id) AS dependent_course_count
-    FROM courses c, sections s, sessions sess, enrollment_snapshots es,
-         (SELECT section_id, MAX(captured_at) AS max_time FROM enrollment_snapshots GROUP BY section_id) latest
-    WHERE c.course_id = s.course_id
-      AND s.session_id = sess.session_id
-      AND s.section_id = es.section_id
-      AND es.section_id = latest.section_id
-      AND es.captured_at = latest.max_time
-      AND sess.term_id = 7
-      AND s.status = 'Active'
-    GROUP BY c.course_id, sess.term_id
-) BaseStats
-WHERE (
-        (BaseStats.total_capacity > 0
-         AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0)
-     OR BaseStats.dependent_course_count > 2
-      )
-  AND NOT (
-        (BaseStats.total_capacity > 0
-         AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0.15)
-     OR BaseStats.dependent_course_count > 4
-      )
-
-UNION
-
--- Low risk: all remaining courses.
-SELECT
-    (BaseStats.course_id * 100) + BaseStats.term_id AS score_id,
-    BaseStats.course_id,
-    BaseStats.term_id,
-    '2026-10-24 10:00:00' AS computed_at,
-    BaseStats.waitlist_count,
-    BaseStats.total_capacity,
-    BaseStats.section_count,
-    BaseStats.dependent_course_count,
-    'Low' AS risk_level,
-    ((BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) * 0.7)
-      + (BaseStats.dependent_course_count * 0.1) AS score
-FROM (
-    SELECT
-        c.course_id,
-        sess.term_id,
-        SUM(es.waitlist_count) AS waitlist_count,
-        SUM(es.seat_capacity) AS total_capacity,
-        COUNT(DISTINCT s.section_id) AS section_count,
-        (SELECT COUNT(DISTINCT pg.course_id)
-         FROM counts_towards ct, prerequisite_groups pg
-         WHERE ct.group_id = pg.group_id AND ct.course_id = c.course_id) AS dependent_course_count
-    FROM courses c, sections s, sessions sess, enrollment_snapshots es,
-         (SELECT section_id, MAX(captured_at) AS max_time FROM enrollment_snapshots GROUP BY section_id) latest
-    WHERE c.course_id = s.course_id
-      AND s.session_id = sess.session_id
-      AND s.section_id = es.section_id
-      AND es.section_id = latest.section_id
-      AND es.captured_at = latest.max_time
-      AND sess.term_id = 7
-      AND s.status = 'Active'
-    GROUP BY c.course_id, sess.term_id
-) BaseStats
-WHERE NOT (
-        (BaseStats.total_capacity > 0
-         AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0.15)
-     OR BaseStats.dependent_course_count > 4
-      )
-  AND NOT (
-        (BaseStats.total_capacity > 0
-         AND (BaseStats.waitlist_count * 1.0 / BaseStats.total_capacity) > 0)
-     OR BaseStats.dependent_course_count > 2
-      );
+) BaseStats;

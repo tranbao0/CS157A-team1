@@ -2018,3 +2018,21 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 #plan-terms .plan-preview-term { margin: 1.5rem 0 2rem; }
 #plan-terms .tx-label { overflow-wrap: anywhere; }
 #plan-terms .plan-preview-new { flex-shrink: 0; padding: .25rem .625rem; border-radius: var(--r-md); background: var(--sjsu-tint); color: var(--ink); font-size: .8125rem; font-weight: 600; }
+
+/* Admin sections and seat snapshots (/admin/sections) */
+.admin-wrap { max-width: 72rem; margin: 2rem auto 4rem; padding: 0 1.25rem; }
+.admin-wrap--detail { max-width: 64rem; }
+.admin-bar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; margin-bottom: 1.25rem; }
+.admin-bar--detail { align-items: center; }
+.admin-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 1.25rem; margin-bottom: 1.5rem; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .85rem; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.admin-table th, .admin-table td { text-align: left; padding: .6rem .55rem; border-bottom: 1px solid var(--line-2); vertical-align: middle; }
+.admin-table th { font-weight: 700; white-space: nowrap; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.admin-badge { display: inline-block; padding: .15rem .5rem; border-radius: var(--r-round); font-size: .8rem; font-weight: 600; }
+.admin-badge--active { background: var(--low-bg); color: var(--low-ink); }
+.admin-badge--cancelled { background: var(--high-bg); color: var(--high-ink); }
+.admin-num { width: 5.5rem; }
+.admin-muted { color: var(--ink-3); font-size: .85rem; }

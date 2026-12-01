@@ -59,8 +59,9 @@ public class SectionDao {
 		}
 	}
 
-	// lists all sections (Active and Cancelled) in one term with their latest snapshot counts
-	public List<AdminSection> findByTerm(Connection connection, int termId) throws SQLException {
+	// Admin-only: lists Active and Cancelled sections in one term with their latest snapshot counts.
+	// Student queries must filter status = 'Active'.
+	public List<AdminSection> findAllByTermForAdmin(Connection connection, int termId) throws SQLException {
 		String sql = SECTION_SELECT
 				+ "WHERE se.term_id = ? "
 				+ "ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number, s.section_code, s.section_id";
@@ -167,19 +168,24 @@ public class SectionDao {
 		return snapshots;
 	}
 
-	// records a new snapshot at NOW()
+	// records a new snapshot at NOW(), or 1 second after the latest snapshot if saved in the same second
 	public void insertSnapshot(Connection connection, int sectionId, int seatCapacity,
 			int enrolledCount, int openSeats, int waitlistCount) throws SQLException {
 		String sql = "INSERT INTO enrollment_snapshots "
 				+ "(section_id, captured_at, seat_capacity, enrolled_count, open_seats, waitlist_count) "
-				+ "VALUES (?, NOW(), ?, ?, ?, ?)";
-
+				+ "SELECT ?, "
+				+ "       CASE WHEN latest.max_time IS NOT NULL AND latest.max_time >= NOW() "
+				+ "            THEN DATE_ADD(latest.max_time, INTERVAL 1 SECOND) "
+				+ "            ELSE NOW() END, "
+				+ "       ?, ?, ?, ? "
+				+ "FROM (SELECT MAX(captured_at) AS max_time FROM enrollment_snapshots WHERE section_id = ?) latest";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setInt(1, sectionId);
 			statement.setInt(2, seatCapacity);
 			statement.setInt(3, enrolledCount);
 			statement.setInt(4, openSeats);
 			statement.setInt(5, waitlistCount);
+			statement.setInt(6, sectionId);
 			statement.executeUpdate();
 		}
 	}

@@ -10,16 +10,21 @@ import java.util.Map;
 // SQL for bottleneck_scores table lives here
 public class BottleneckScoreDao {
 
-	// finds newest risk level ("Low", "Medium", "High") of course in one term, null when not scored
+	// finds newest current risk level ("Low", "Medium", "High") of course in one term,
+	// null when not scored or when no active section has a snapshot in that term
 	public String findRiskLevel(Connection connection, int courseId, int termId) throws SQLException {
-		String sql = "SELECT risk_level FROM bottleneck_scores "
-				+ "WHERE course_id = ? AND term_id = ? "
-				+ "ORDER BY computed_at DESC, score_id DESC LIMIT 1";
-
+		String sql = "SELECT b.risk_level FROM bottleneck_scores b "
+				+ "WHERE b.course_id = ? AND b.term_id = ? "
+				+ "  AND EXISTS (SELECT 1 FROM sections s "
+				+ "              JOIN sessions se ON se.session_id = s.session_id "
+				+ "              JOIN enrollment_snapshots es ON es.section_id = s.section_id "
+				+ "              WHERE s.course_id = b.course_id "
+				+ "                AND se.term_id = b.term_id "
+				+ "                AND s.status = 'Active') "
+				+ "ORDER BY b.computed_at DESC, b.score_id DESC LIMIT 1";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setInt(1, courseId);
 			statement.setInt(2, termId);
-
 			try (ResultSet rs = statement.executeQuery()) {
 				if (!rs.next()) {
 					return null;
@@ -29,14 +34,22 @@ public class BottleneckScoreDao {
 		}
 	}
 
+	// newest current risk per course across terms that still have an active section with a snapshot
 	public Map<Integer, String> findNewestRisks(Connection connection) throws SQLException {
 		String sql = "SELECT course_id, risk_level FROM ("
 				+ "SELECT b.course_id, b.risk_level, ROW_NUMBER() OVER (PARTITION BY b.course_id "
 				+ "ORDER BY b.computed_at DESC, "
 				+ "(t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall')) DESC, "
-				+ "b.score_id DESC) AS risk_rank FROM bottleneck_scores b JOIN terms t ON t.term_id = b.term_id"
+				+ "b.score_id DESC) AS risk_rank "
+				+ "FROM bottleneck_scores b "
+				+ "JOIN terms t ON t.term_id = b.term_id "
+				+ "WHERE EXISTS (SELECT 1 FROM sections s "
+				+ "              JOIN sessions se ON se.session_id = s.session_id "
+				+ "              JOIN enrollment_snapshots es ON es.section_id = s.section_id "
+				+ "              WHERE s.course_id = b.course_id "
+				+ "                AND se.term_id = b.term_id "
+				+ "                AND s.status = 'Active')"
 				+ ") ranked WHERE risk_rank = 1";
-
 		Map<Integer, String> risks = new HashMap<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql);
 				ResultSet rs = statement.executeQuery()) {
@@ -61,7 +74,10 @@ public class BottleneckScoreDao {
 				+ "SELECT "
 				+ "    BaseStats.course_id,"
 				+ "    BaseStats.term_id,"
-				+ "    NOW() AS computed_at,"
+				+ "    (SELECT CASE WHEN MAX(b2.computed_at) IS NOT NULL AND MAX(b2.computed_at) >= NOW() "
+				+ "                 THEN DATE_ADD(MAX(b2.computed_at), INTERVAL 1 SECOND) "
+				+ "                 ELSE NOW() END "
+				+ "     FROM bottleneck_scores b2 WHERE b2.term_id = BaseStats.term_id) AS computed_at,"
 				+ "    BaseStats.waitlist_count,"
 				+ "    BaseStats.total_capacity,"
 				+ "    BaseStats.section_count,"
@@ -86,7 +102,10 @@ public class BottleneckScoreDao {
 				+ "        (SELECT COUNT(DISTINCT pg.course_id) "
 				+ "         FROM counts_towards ct "
 				+ "         JOIN prerequisite_groups pg ON ct.group_id = pg.group_id "
-				+ "         WHERE ct.course_id = c.course_id) AS dependent_course_count "
+				+ "         WHERE ct.course_id = c.course_id "
+				+ "           AND pg.catalog_year = (SELECT MAX(pg2.catalog_year) "
+				+ "                                  FROM prerequisite_groups pg2 "
+				+ "                                  WHERE pg2.course_id = pg.course_id)) AS dependent_course_count "
 				+ "    FROM courses c "
 				+ "    JOIN sections s ON c.course_id = s.course_id "
 				+ "    JOIN sessions sess ON s.session_id = sess.session_id "
@@ -98,7 +117,6 @@ public class BottleneckScoreDao {
 				+ "      AND s.status = 'Active' "
 				+ "    GROUP BY c.course_id, sess.term_id"
 				+ ") BaseStats";
-
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setInt(1, termId);
 			return statement.executeUpdate();

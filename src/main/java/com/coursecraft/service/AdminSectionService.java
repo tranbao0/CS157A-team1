@@ -58,7 +58,7 @@ public class AdminSectionService {
 
     public List<AdminSection> listSectionsByTerm(int termId) throws SQLException {
         try (Connection connection = Db.getConnection()) {
-            return sectionDao.findByTerm(connection, termId);
+            return sectionDao.findAllByTermForAdmin(connection, termId);
         }
     }
 
@@ -255,6 +255,15 @@ public class AdminSectionService {
         if (seatCapacity < 0 || enrolledCount < 0 || openSeats < 0 || waitlistCount < 0) {
             throw new IllegalArgumentException("Seat counts cannot be negative.");
         }
+        if (enrolledCount > seatCapacity) {
+            throw new IllegalArgumentException("Enrolled count cannot exceed seat capacity.");
+        }
+        if (enrolledCount + openSeats != seatCapacity) {
+            throw new IllegalArgumentException("Enrolled count plus open seats must equal seat capacity.");
+        }
+        if (waitlistCount > 0 && openSeats > 0) {
+            throw new IllegalArgumentException("Waitlist count must be 0 when open seats are available.");
+        }
     }
 
     private String cleanOptional(String value) {
@@ -262,7 +271,10 @@ public class AdminSectionService {
             return null;
         }
         String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed;
     }
 
     private void rollbackQuietly(Connection connection) {

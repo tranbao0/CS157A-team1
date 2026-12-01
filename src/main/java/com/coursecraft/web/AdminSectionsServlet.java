@@ -105,13 +105,28 @@ public class AdminSectionsServlet extends HttpServlet {
                 int sectionId = parseInt(req.getParameter("sectionId"), "Section");
                 String returnTo = req.getParameter("returnTo");
                 String termIdParam = req.getParameter("termId");
+                Integer requestedTermId = null;
+                if (termIdParam != null && !termIdParam.trim().isEmpty()) {
+                    requestedTermId = parseInt(termIdParam, "Term");
+                }
                 if ("detail".equals(returnTo)) {
                     redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
-                } else if (termIdParam != null && !termIdParam.trim().isEmpty()) {
-                    redirectUrl = req.getContextPath() + "/admin/sections?termId=" + Integer.parseInt(termIdParam.trim());
+                } else if (requestedTermId != null) {
+                    redirectUrl = req.getContextPath() + "/admin/sections?termId=" + requestedTermId;
                 }
-
-                String newStatus = "cancelSection".equals(action) ? "Cancelled" : "Active";
+                if (requestedTermId != null) {
+                    AdminSection existing = service.findSection(sectionId);
+                    if (existing == null) {
+                        throw new IllegalArgumentException("Section not found.");
+                    }
+                    if (existing.getTermId() != requestedTermId) {
+                        throw new IllegalArgumentException("Section does not belong to the selected term.");
+                    }
+                }
+                String newStatus = "Active";
+                if ("cancelSection".equals(action)) {
+                    newStatus = "Cancelled";
+                }
                 service.setSectionStatus(sectionId, newStatus);
                 setFlash(req, "adminMessage", "Section marked " + newStatus + " and bottleneck scores recomputed.");
 
@@ -154,7 +169,11 @@ public class AdminSectionsServlet extends HttpServlet {
             setFlash(req, "adminError", e.getMessage());
         } catch (SQLException e) {
             if (e.getErrorCode() == 1062) {
-                setFlash(req, "adminError", "A section with that class number already exists in that session.");
+                if ("addSnapshot".equals(action) || "updateSnapshot".equals(action)) {
+                    setFlash(req, "adminError", "A snapshot with that timestamp already exists for this section.");
+                } else {
+                    setFlash(req, "adminError", "A section with that class number already exists in that session.");
+                }
             } else {
                 setFlash(req, "adminError", "Save failed: " + e.getMessage());
             }
@@ -172,7 +191,10 @@ public class AdminSectionsServlet extends HttpServlet {
                 return DEFAULT_TERM_ID;
             }
         }
-        return terms.isEmpty() ? DEFAULT_TERM_ID : terms.get(0).getTermId();
+        if (terms.isEmpty()) {
+            return DEFAULT_TERM_ID;
+        }
+        return terms.get(0).getTermId();
     }
 
     private int findTermIdForSession(int sessionId) throws SQLException {
