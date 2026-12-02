@@ -80,7 +80,7 @@
 	List<Map<String, String>> dependents = new ArrayList<>();
 	List<Map<String, String>> closedBy = new ArrayList<>();
 	Map<String, String> section = null;
-	Map<String, String> bottleneck = null;
+	com.coursecraft.model.BottleneckScore bottleneck = null;
 	boolean completed = false;
 
 	int courseId = -1;
@@ -211,14 +211,10 @@
 					section = sections.get(0);
 				}
 
-				// Current risk level for the active section's term, null if no active section or no snapshot.
+				// Current bottleneck score for the active section's term, null if no active section or no snapshot.
 				if (section != null) {
-					String riskLevel = new com.coursecraft.dao.BottleneckScoreDao()
-							.findRiskLevel(connection, courseId, Integer.parseInt(section.get("term_id")));
-					if (riskLevel != null) {
-						bottleneck = new LinkedHashMap<>();
-						bottleneck.put("risk_level", riskLevel);
-					}
+					bottleneck = new com.coursecraft.dao.BottleneckScoreDao()
+							.findCurrentScore(connection, courseId, Integer.parseInt(section.get("term_id")));
 				}
 
 				// Is it on this student's completed list as passed?
@@ -295,9 +291,15 @@
 			<h1 class="pagehead__title"><span class="pagehead__term"><%= esc(code) %></span><%= esc(rest) %></h1>
 <% if (bottleneck == null) { %>
 			<span class="cell-muted">Not scored</span>
-<% } else { %>
-			<span class="risk risk--<%= esc(bottleneck.get("risk_level") == null ? "" : bottleneck.get("risk_level").toLowerCase()) %>"><%= esc(bottleneck.get("risk_level")) %> risk</span>
-			<span class="titlerow__note">Sample data</span>
+<% } else {
+	String riskLevel = bottleneck.getRiskLevel();
+	String riskClass = "";
+	if (riskLevel != null) {
+		riskClass = riskLevel.toLowerCase();
+	}
+%>
+			<span class="risk risk--<%= esc(riskClass) %>"><%= esc(riskLevel) %> risk</span>
+			<span class="titlerow__note"><%= esc(bottleneck.getReason()) %> &middot; Sample data</span>
 <% } %>
 		</div>
 		<p class="detail-desc"><%= course.get("description") == null ? "No description available." : esc(course.get("description")) %></p>

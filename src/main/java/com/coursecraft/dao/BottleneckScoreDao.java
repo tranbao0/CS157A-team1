@@ -6,14 +6,17 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
+import com.coursecraft.model.BottleneckScore;
 
 // SQL for bottleneck_scores table lives here
 public class BottleneckScoreDao {
 
-	// finds newest current risk level ("Low", "Medium", "High") of course in one term,
+	// finds newest current bottleneck score for a course in one term,
 	// null when not scored or when no active section has a snapshot in that term
-	public String findRiskLevel(Connection connection, int courseId, int termId) throws SQLException {
-		String sql = "SELECT b.risk_level FROM bottleneck_scores b "
+	public BottleneckScore findCurrentScore(Connection connection, int courseId, int termId) throws SQLException {
+		String sql = "SELECT b.risk_level, b.waitlist_count, b.total_capacity, "
+				+ "       b.section_count, b.dependent_course_count "
+				+ "FROM bottleneck_scores b "
 				+ "WHERE b.course_id = ? AND b.term_id = ? "
 				+ "  AND EXISTS (SELECT 1 FROM sections s "
 				+ "              JOIN sessions se ON se.session_id = s.session_id "
@@ -29,9 +32,24 @@ public class BottleneckScoreDao {
 				if (!rs.next()) {
 					return null;
 				}
-				return rs.getString("risk_level");
+				return new BottleneckScore(
+						rs.getString("risk_level"),
+						rs.getInt("waitlist_count"),
+						rs.getInt("total_capacity"),
+						rs.getInt("section_count"),
+						rs.getInt("dependent_course_count"));
 			}
 		}
+	}
+
+	// finds newest current risk level ("Low", "Medium", "High") of course in one term,
+	// null when not scored or when no active section has a snapshot in that term
+	public String findRiskLevel(Connection connection, int courseId, int termId) throws SQLException {
+		BottleneckScore current = findCurrentScore(connection, courseId, termId);
+		if (current == null) {
+			return null;
+		}
+		return current.getRiskLevel();
 	}
 
 	// newest current risk per course across terms that still have an active section with a snapshot
