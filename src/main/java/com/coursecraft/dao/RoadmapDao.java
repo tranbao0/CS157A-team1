@@ -123,7 +123,10 @@ public class RoadmapDao {
 				+ "         CASE WHEN r.catalog_year <= ? THEN -r.catalog_year ELSE r.catalog_year END "
 				+ "LIMIT 1";
 
-		int year = catalogYear == null ? Integer.MAX_VALUE : catalogYear;
+		int year = Integer.MAX_VALUE;
+		if (catalogYear != null) {
+			year = catalogYear;
+		}
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setInt(1, majorId);
 			statement.setInt(2, year);
@@ -217,9 +220,15 @@ public class RoadmapDao {
 			try (ResultSet rs = statement.executeQuery()) {
 				while (rs.next()) {
 					double u = rs.getDouble("min_units");
-					Double minUnits = rs.wasNull() ? null : u;
+					Double minUnits = u;
+					if (rs.wasNull()) {
+						minUnits = null;
+					}
 					int c = rs.getInt("min_courses");
-					Integer minCourses = rs.wasNull() ? null : c;
+					Integer minCourses = c;
+					if (rs.wasNull()) {
+						minCourses = null;
+					}
 					groups.add(new ElectiveGroupRow(
 							rs.getInt("group_id"), rs.getString("name"), minUnits, minCourses));
 				}
