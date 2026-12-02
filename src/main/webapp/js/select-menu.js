@@ -6,6 +6,7 @@
   Picking an option fires input and change on the select, like the browser list does.
   Without JavaScript the plain select stays.
   Another script that sets select.value itself sends a "menu-refresh" event on the select to update the shown text.
+  The shown text is also read again on pageshow, since Back and Forward can restore the select without an event.
 */
 (function () {
   'use strict';
@@ -135,6 +136,8 @@
     }
 
     function open(index) {
+      // the select is the source of truth, so the list always opens on what the form will send
+      showValue();
       if (!isOpen()) {
         list.hidden = false;
         combo.setAttribute('aria-expanded', 'true');
@@ -269,6 +272,16 @@
     window.addEventListener('resize', function () { if (isOpen()) { place(); } });
 
     select.addEventListener('menu-refresh', showValue);
+    /*
+      Back or Forward that reloads the page: the browser puts the choice made before leaving back into
+      the select after load, with no event, so the combobox would show the saved value while the form
+      sends the other one. Reading the select again when the page is shown keeps them the same,
+      and shows the restored choice like the browser's own dropdown does.
+    */
+    window.addEventListener('pageshow', function () {
+      showValue();
+      setTimeout(showValue);
+    });
     if (select.form) {
       select.form.addEventListener('reset', function () { setTimeout(showValue); });
     }
