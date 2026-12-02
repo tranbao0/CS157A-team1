@@ -763,40 +763,15 @@ a.chip.is-on:hover {
   font-style: italic;
 }
 
+/* title size and the open/closed chevron come from the shared fold look below */
 .plan-warn__title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  font-size: .8125rem;
-  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .plan-warn--petition .plan-warn__title { font-weight: 700; }
-
-.plan-warn__toggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: .375rem;
-  font-size: .75rem;
-  font-weight: 500;
-}
-/* chevron points down while closed and up while open */
-.plan-warn__toggle::after {
-  content: "";
-  width: .375rem;
-  height: .375rem;
-  margin-top: -.1875rem;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: rotate(45deg);
-}
-.plan-warn[open] .plan-warn__toggle::after { margin-top: .1875rem; transform: rotate(-135deg); }
-
-/* open warning offers Minimize, closed one offers Show */
-.plan-warn[open] .plan-warn__show,
-.plan-warn:not([open]) .plan-warn__hide { display: none; }
 
 .plan-warn__text {
   margin: 0;
@@ -804,6 +779,43 @@ a.chip.is-on:hover {
   font-size: .8125rem;
   line-height: 1.5;
   color: var(--ink-2);
+}
+
+/*
+  Folds: one look for every fold in the app (plan warnings, Placement on Profile,
+  the three My transcript folds and the roadmap terms).
+  Native details and summary, so Enter and Space open and close them
+  and screen readers say if each one is open or closed.
+  Every fold title is the same size, one chevron at the end points down while closed and up while open.
+  Kind rules (warning kinds, done terms, placement) only add color.
+*/
+:root { --fold-title: 1rem; }
+.fold > summary,
+details.rm-term > summary {
+  list-style: none;
+  cursor: pointer;
+  font-size: var(--fold-title);
+  font-weight: 600;
+}
+.fold > summary::-webkit-details-marker,
+details.rm-term > summary::-webkit-details-marker { display: none; }
+.fold > summary::after,
+details.rm-term > summary::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: .5rem;
+  height: .5rem;
+  margin: -.25rem .375rem 0 auto;
+  border-right: 2px solid var(--fold-chevron, currentColor);
+  border-bottom: 2px solid var(--fold-chevron, currentColor);
+  transform: rotate(45deg);
+}
+.fold[open] > summary::after,
+details.rm-term[open] > summary::after { margin-top: .25rem; transform: rotate(-135deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .fold > summary::after,
+  details.rm-term > summary::after { transition: transform var(--fast) var(--ease-out), margin var(--fast) var(--ease-out); }
 }
 
 /* 10. Empty and error states */
@@ -989,12 +1001,7 @@ body:has(> .narrow) > .site-footer {
   border: 1px solid var(--low-line);
   border-radius: var(--r-md);
   color: var(--low-ink);
-  font-size: .8125rem;
-  font-weight: 700;
 }
-.placement-fold > summary::-webkit-details-marker { display: none; }
-.placement-fold > summary::after { content: "Show"; font-size: .875rem; font-weight: 500; color: var(--sjsu); }
-.placement-fold[open] > summary::after { content: "Hide"; }
 .placement-fold > summary + .field__hint,
 .placement-fold > .field { margin-top: 1.125rem; }
 
@@ -1700,8 +1707,7 @@ body:has(> .site-footer) {
 details.rm-term > summary { display: grid; grid-template-columns: auto auto 1fr auto; align-items: baseline; gap: .25rem .625rem; cursor: pointer; padding: .625rem 1rem; list-style: none; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 details.rm-term > summary::-webkit-details-marker { display: none; }
 details.rm-term > summary .rm-mark { align-self: center; }
-details.rm-term > summary::after { content: "Show"; justify-self: end; font-size: .875rem; font-weight: 500; color: var(--sjsu); }
-details.rm-term[open] > summary::after { content: "Hide"; }
+details.rm-term > summary::after { justify-self: end; }
 details.rm-term > summary .tx-group__count { color: var(--low-ink); }
 .rm-mark { display: inline-grid; place-items: center; flex-shrink: 0; width: 1.25rem; height: 1.25rem; border: 1.5px solid var(--line-3); border-radius: 50%; color: #fff; }
 .rm-mark svg { width: .875rem; height: .875rem; }
@@ -1739,16 +1745,27 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .progress-upload { position: relative; cursor: pointer; }
 .progress-upload:focus-within { outline: 2px solid var(--sjsu); outline-offset: 3px; }
 .progress-upload input { inset: 0; width: 100%; height: 100%; clip: auto; opacity: 0; cursor: pointer; }
-.progress-help { margin: .75rem 0 1.75rem; color: var(--ink-3); font-size: .875rem; }
-.progress-help > summary { cursor: pointer; color: var(--sjsu); }
-.progress-help p { max-width: 70ch; line-height: 1.5; }
-.progress-tools { margin: 1.5rem 0; border-block: 1px solid var(--line); }
-.progress-tools > details { padding: .875rem 0; }
+.progress-help p { max-width: 70ch; margin: 0; font-size: .875rem; line-height: 1.5; color: var(--ink-3); }
+/* My transcript stacks its three folds in one ruled block of full-width rows, chevron and title size from Folds (section 9) */
+.progress-tools { margin: 1.25rem 0 1.5rem; border-block: 1px solid var(--line); }
 .progress-tools > details + details { border-top: 1px solid var(--line); }
-.progress-tools > details > summary { cursor: pointer; color: var(--sjsu); min-height: 1.5rem; }
-.progress-tools > details[open] > summary { margin-bottom: 1rem; }
-.progress-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-bottom: 1.5rem; }
-.progress-edit-bar .tx-group__note { flex: 1 1 20rem; margin: 0; }
+.progress-tools > details[open] { padding-bottom: 1.25rem; }
+.progress-tools > .fold > summary {
+  --fold-chevron: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3.25rem;
+  padding: .75rem 0;
+  color: var(--ink);
+}
+.progress-tools > .fold > summary:hover { --fold-chevron: var(--ink); }
+.progress-tools > .fold[open] > summary { margin-bottom: .25rem; }
+.progress-tools > .fold > .tx-group__note:first-of-type { margin-top: 0; }
+.progress-edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0 0 .25rem; }
+.progress-edit-bar .tx-group__note { flex: 1 1 16rem; margin: 0; }
+.progress-save-bar:has(> [hidden]) { display: none; }
+.progress-save-bar { margin: 0 0 1.5rem; }
 .progress-page .tx-audit { padding: 0; border: 0; }
 .progress-page .tx-section__title { font-size: 1.375rem; }
 .progress-page .tx-list { border: 0; border-radius: 0; }
@@ -1758,7 +1775,8 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .progress-page .rm-term > summary { grid-template-columns: auto 1fr auto; padding: .5rem 0; border: 0; background: none; border-radius: 0; color: var(--ink); }
 .progress-page .rm-term > summary::after { grid-column: 3; }
 .progress-page .rm-term > summary .tx-group__count { grid-column: auto; text-align: right; }
-.progress-page .rm-term.is-done > summary { color: var(--low-ink); }
+/* done terms are filled bands, so their text gets the same inset as other boxed folds */
+.progress-page .rm-term.is-done > summary { padding: .625rem .75rem; color: var(--low-ink); border-radius: var(--r-sm); }
 .progress-page .rm-row { min-height: 4rem; padding: .75rem; gap: .875rem; }
 .progress-page .rm-row.is-done { background: none; }
 .progress-page .rm-row.is-planned { background: var(--canvas); }
@@ -1795,8 +1813,6 @@ details.rm-term:not(.is-done) > summary .tx-group__count { color: var(--ink-3); 
 .progress-page.has-progress-script #progress-save:not([hidden]) { position: fixed; right: max(1.25rem, calc((100vw - 65rem) / 2)); bottom: 1.25rem; z-index: 25; box-shadow: var(--shadow-pop); }
 
 /* Both pages edit the same saved completed-course records. */
-.completed-courses { margin: 1.5rem 0 1rem; border-bottom: 1px solid var(--line); padding-bottom: 1rem; }
-.completed-courses > summary { color: var(--sjsu); cursor: pointer; }
 .completed-count { margin: .75rem 0; font-size: .875rem; color: var(--ink-3); }
 .completed-list { padding: 0; margin: 0; list-style: none; }
 .completed-course { display: flex; align-items: center; gap: .75rem; padding: .75rem 0; border-top: 1px solid var(--line-2); }

@@ -29,7 +29,7 @@
 			<c:choose>
 				<c:when test="${placementCovered}">
 					<legend class="visually-hidden">Placement</legend>
-					<details class="placement-fold"<c:if test="${not empty error or not empty ppaText}"> open</c:if>>
+					<details class="fold placement-fold"<c:if test="${not empty error or not empty ppaText}"> open</c:if>>
 						<summary class="is-done">
 							<span class="rm-mark" aria-hidden="true">&#10003;</span>
 							<span>Placement not needed: your courses cover it</span>

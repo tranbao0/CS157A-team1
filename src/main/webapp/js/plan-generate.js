@@ -95,14 +95,10 @@
   }
 
   function unitWarning(term) {
-    var warning = element('details', 'plan-warn plan-warn--' + term.unitWarningKind);
+    var warning = element('details', 'fold plan-warn plan-warn--' + term.unitWarningKind);
     warning.dataset.warnKey = term.unitWarningKey;
     var summary = element('summary', 'plan-warn__summary');
     summary.appendChild(element('span', 'plan-warn__title', term.unitWarningTitle));
-    var toggle = element('span', 'plan-warn__toggle');
-    toggle.appendChild(element('span', 'plan-warn__hide', 'Minimize'));
-    toggle.appendChild(element('span', 'plan-warn__show', 'Show'));
-    summary.appendChild(toggle);
     warning.appendChild(summary);
     warning.appendChild(element('p', 'plan-warn__text', term.unitWarningText));
     return warning;

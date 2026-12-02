@@ -28,17 +28,18 @@
             <input class="visually-hidden" id="tx-file" type="file" accept=".html,.htm,text/html" multiple>
         </label>
     </div>
-    <details class="progress-help">
-        <summary>How to upload your transcript</summary>
-        <p>Save your MySJSU unofficial transcript as a web page (.html). Upload SJ_SA_CUSTOM.SJ_TR_SS_TSCRPT.html from its "_files" folder. Every course you passed is marked as completed.</p>
-    </details>
     <p class="tx-import__status" id="tx-import-status" role="status" aria-live="polite"></p>
     <form id="transcript-form" method="post" action="${context}/transcript">
         <input type="hidden" name="q" value="<c:out value='${query}'/>">
         <input type="hidden" name="area" value="<c:out value='${areaKey}'/>">
     </form>
+    <%-- the three folds share one look (Folds in section 9 of app.css), each opens on its own --%>
     <div class="progress-tools">
-        <details class="tx-search" id="completion-search" ${searching ? 'open' : ''}>
+        <details class="fold progress-help">
+            <summary>How to upload your transcript</summary>
+            <p>Save your MySJSU unofficial transcript as a web page (.html). Upload SJ_SA_CUSTOM.SJ_TR_SS_TSCRPT.html from its "_files" folder. Every course you passed is marked as completed.</p>
+        </details>
+        <details class="fold tx-search" id="completion-search" ${searching ? 'open' : ''}>
             <summary id="tx-search-title">Add completed courses</summary>
             <p class="tx-group__note">Search for courses you passed. Tick each completed course, then save changes.</p>
             <form class="tx-search__form" role="search" method="get" action="${context}/transcript#tx-search-title">
@@ -64,14 +65,18 @@
                 </ul>
             </c:if>
         </details>
+        <details class="fold completed-courses" id="completed-courses">
+            <summary>Completed courses</summary>
+            <%-- edit control sits with the list it edits --%>
+            <div class="progress-edit-bar">
+                <button class="btn btn--ghost btn--sm" type="button" id="progress-edit" aria-pressed="false" hidden>Edit completed courses</button>
+                <p class="tx-group__note" id="progress-edit-help">Tick the courses you passed. Clear a tick to remove a completion.</p>
+            </div>
+            <cc:completedCourses courses="${completedCourses}"/>
+        </details>
     </div>
-    <details class="completed-courses" id="completed-courses">
-        <summary>Completed courses</summary>
-        <cc:completedCourses courses="${completedCourses}"/>
-    </details>
-    <div class="progress-edit-bar">
-        <button class="btn btn--ghost" type="button" id="progress-edit" aria-pressed="false" hidden>Edit completed courses</button>
-        <p class="tx-group__note" id="progress-edit-help">Tick the courses you passed. Clear a tick to remove a completion.</p>
+    <%-- save also covers ticks in search results, so it stays outside the folds; with JavaScript it floats once something changed --%>
+    <div class="progress-save-bar">
         <button class="btn" type="submit" form="transcript-form" id="progress-save">Save changes</button>
     </div>
 	<section class="tx-audit" aria-labelledby="tx-audit-title">

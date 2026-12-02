@@ -19,11 +19,10 @@
 					</div>
 					<%-- open by default, plan-summary.js closes ones student minimized before --%>
 					<c:forEach var="warning" items="${term.warnings}">
-						<details class="plan-warn plan-warn--<c:out value='${warning.kind}'/>"
+						<details class="fold plan-warn plan-warn--<c:out value='${warning.kind}'/>"
 						         data-warn-key="<c:out value='${warning.key}'/>" open>
 							<summary class="plan-warn__summary">
 								<span class="plan-warn__title"><c:out value="${warning.title}"/></span>
-								<span class="plan-warn__toggle"><span class="plan-warn__hide">Minimize</span><span class="plan-warn__show">Show</span></span>
 							</summary>
 							<p class="plan-warn__text"><c:out value="${warning.text}"/></p>
 						</details>

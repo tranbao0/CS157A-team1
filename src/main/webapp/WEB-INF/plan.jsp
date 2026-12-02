@@ -42,7 +42,7 @@
                 <section class="saved-term" id="plan-term-${term.termId}" aria-labelledby="plan-title-${term.termId}" data-plan-term="${term.termId}" data-term-order="${term.termOrder}">
                     <div class="tx-section__head"><h2 class="tx-section__title" id="plan-title-${term.termId}"><c:out value="${term.label}"/></h2><span class="tx-group__count"><c:out value="${term.unitsText}"/> units<c:if test="${term.gradTerm}"> · Expected graduation</c:if></span></div>
                     <c:forEach var="warning" items="${term.warnings}">
-                        <details class="plan-warn plan-warn--<c:out value='${warning.kind}'/>" data-warn-key="<c:out value='${warning.key}'/>" open><summary class="plan-warn__summary"><span class="plan-warn__title"><c:out value="${warning.title}"/></span><span class="plan-warn__toggle"><span class="plan-warn__hide">Minimize</span><span class="plan-warn__show">Show</span></span></summary><p class="plan-warn__text"><c:out value="${warning.text}"/></p></details>
+                        <details class="fold plan-warn plan-warn--<c:out value='${warning.kind}'/>" data-warn-key="<c:out value='${warning.key}'/>" open><summary class="plan-warn__summary"><span class="plan-warn__title"><c:out value="${warning.title}"/></span></summary><p class="plan-warn__text"><c:out value="${warning.text}"/></p></details>
                     </c:forEach>
                     <ul class="tx-list">
                         <c:forEach var="course" items="${term.courses}">
