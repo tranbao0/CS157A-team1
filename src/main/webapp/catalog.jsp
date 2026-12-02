@@ -233,15 +233,22 @@
 		</div>
 		<div class="filterbar">
 <% if (!terms.isEmpty()) { %>
-			<nav class="filterbar__terms" aria-label="Planning term">
+			<%-- one term picker; catalog-filter.js swaps the table on change, without JavaScript Show sends the form --%>
+			<form id="catalog-term-form" class="filterbar__term" method="get" action="<%= context %>/catalog.jsp">
+				<label class="visually-hidden" for="catalog-term">Planning term</label>
+				<select class="search-input field__select" data-menu id="catalog-term" name="term">
 <% for (Term term : terms) { %>
-				<a id="catalog-term-<%= term.getTermId() %>" data-catalog-filter data-catalog-sync="href class aria-current" class="chip<% if (term.getTermId() == termId) { %> is-on<% } %>"
-				   href="<%= esc(catalogHref(context, term.getTermId(), openOnly, query)) %>"<% if (term.getTermId() == termId) { %> aria-current="true"<% } %>><%= esc(term.getLabel()) %></a>
+					<option value="<%= term.getTermId() %>"<% if (term.getTermId() == termId) { %> selected<% } %>><%= esc(term.getLabel()) %></option>
 <% } %>
-			</nav>
+				</select>
+				<input type="hidden" id="catalog-term-open" data-catalog-sync="value disabled" name="open" value="1"<% if (!openOnly) { %> disabled<% } %>>
+				<input type="hidden" id="catalog-term-q" data-catalog-sync="value disabled" name="q" value="<%= esc(query) %>"<% if (query.isEmpty()) { %> disabled<% } %>>
+				<noscript><button class="btn" type="submit">Show</button></noscript>
+			</form>
 <% } %>
 <% if (termId != 0) { %>
-			<a id="catalog-open" data-catalog-filter data-catalog-sync="href class aria-current" class="chip<% if (openOnly) { %> is-on<% } %>"
+			<%-- filter reads as a checkbox, so it never looks like a term choice --%>
+			<a id="catalog-open" data-catalog-filter data-catalog-sync="href class aria-current" class="filter-check<% if (openOnly) { %> is-on<% } %>"
 			   href="<%= esc(catalogHref(context, termId, !openOnly, query)) %>"<% if (openOnly) { %> aria-current="true"<% } %>>Open seats only</a>
 <% } %>
             <a id="catalog-completed" data-catalog-sync="href" class="chip catalog-completed-link" data-open-completed href="<%= esc(catalogHref(context, termId, openOnly, query)) %>&amp;rail=completed#catalog-rail">Completed courses</a>
@@ -468,6 +475,7 @@
 <script src="<%= context %>/js/plan-add.js" defer></script>
 <script src="<%= context %>/js/progress.js" defer></script>
 <script src="<%= context %>/js/catalog-rail.js" defer></script>
+<script src="<%= context %>/js/select-menu.js" defer></script>
 <script src="<%= context %>/js/catalog-filter.js" defer></script>
 <script src="<%= context %>/js/plan-summary.js" defer></script>
 </body>

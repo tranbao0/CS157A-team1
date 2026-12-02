@@ -13,6 +13,7 @@
     <script src="${pageContext.request.contextPath}/js/transcript.js" defer></script>
     <script src="${pageContext.request.contextPath}/js/progress.js" defer></script>
     <script src="${pageContext.request.contextPath}/js/plan-summary.js" defer></script>
+    <script src="${pageContext.request.contextPath}/js/select-menu.js" defer></script>
 </head>
 <body>
 <c:set var="context" value="${pageContext.request.contextPath}"/>
@@ -46,7 +47,7 @@
                 <label class="visually-hidden" for="q">Search courses</label>
                 <input class="search-input" id="q" name="q" type="search" placeholder="Search course or title" value="<c:out value='${query}'/>">
                 <label class="visually-hidden" for="area">Category</label>
-                <select class="search-input tx-search__area" id="area" name="area">
+                <select class="search-input field__select tx-search__area" data-menu id="area" name="area">
                     <option value="">All categories</option>
                     <c:forEach var="group" items="${openGroups}"><option value="<c:out value='${group.key}'/>"${group.key == areaKey ? ' selected' : ''}><c:out value="${group.title}"/></option></c:forEach>
                 </select>
