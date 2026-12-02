@@ -12,11 +12,12 @@ public class CoursePage {
 	private final List<CourseLink> closedBy;
 	private final CourseSection section;
 	private final String riskLevel;
+	private final String riskReason;
 	private final boolean completed;
 
 	public CoursePage(CourseDetail course, List<CoursePrerequisiteGroup> prerequisiteGroups, boolean upperDivisionGe,
 			List<CourseLink> dependents, List<CourseLink> closedBy, CourseSection section, String riskLevel,
-			boolean completed) {
+			String riskReason, boolean completed) {
 		this.course = course;
 		this.prerequisiteGroups = prerequisiteGroups;
 		this.upperDivisionGe = upperDivisionGe;
@@ -24,6 +25,7 @@ public class CoursePage {
 		this.closedBy = closedBy;
 		this.section = section;
 		this.riskLevel = riskLevel;
+		this.riskReason = riskReason;
 		this.completed = completed;
 	}
 
@@ -58,6 +60,11 @@ public class CoursePage {
 	// risk for the section's term, null when not scored
 	public String getRiskLevel() {
 		return riskLevel;
+	}
+
+	// reason for the section's term risk level, null when not scored
+	public String getRiskReason() {
+		return riskReason;
 	}
 
 	// passed by the signed-in student, false for a visitor

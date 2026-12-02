@@ -48,6 +48,7 @@
 	CourseDetail course = coursePage == null ? null : coursePage.getCourse();
 	CourseSection section = coursePage == null ? null : coursePage.getSection();
 	String riskLevel = coursePage == null ? null : coursePage.getRiskLevel();
+	String riskReason = coursePage == null ? null : coursePage.getRiskReason();
 
 	// CS 146 Sec-01 Data Structures and Algorithms. Code gets the marker, like the term on the catalog.
 	String code = "Course";
@@ -93,7 +94,7 @@
 			<span class="cell-muted">Not scored</span>
 <% } else { %>
 			<span class="risk risk--<%= esc(riskLevel.toLowerCase()) %>"><%= esc(riskLevel) %> risk</span>
-			<span class="titlerow__note">Sample data</span>
+			<span class="titlerow__note"><%= esc(riskReason) %> &middot; Sample data</span>
 <% } %>
 		</div>
 		<p class="detail-desc"><%= course.getDescription() == null ? "No description available." : esc(course.getDescription()) %></p>

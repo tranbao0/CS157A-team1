@@ -12,7 +12,9 @@ import com.coursecraft.dao.CourseExclusionDao;
 import com.coursecraft.dao.PrerequisiteDao;
 import com.coursecraft.dao.SectionDao;
 import com.coursecraft.dao.StudentDao;
+import com.coursecraft.model.BottleneckScore;
 import com.coursecraft.model.CourseDetail;
+import com.coursecraft.model.CourseLink;
 import com.coursecraft.model.CoursePage;
 import com.coursecraft.model.CourseSection;
 import com.coursecraft.util.Db;
@@ -41,17 +43,26 @@ public class CourseService {
 			boolean upperDivisionGe = (course.getGeAreaCode() != null && course.getGeAreaCode().startsWith("UD"))
 					|| UpperDivisionGeRule.OTHER_COURSES.contains(course.getCode());
 
+			List<CourseLink> dependents = prerequisites.findDependents(connection, courseId, catalogYear);
 			CourseSection section = pickSection(new SectionDao().findActiveForCourse(connection, courseId),
 					wantedSectionId);
-			String riskLevel = section == null ? null
-					: new BottleneckScoreDao().findRiskLevel(connection, courseId, section.getTermId());
+			BottleneckScore score = null;
+			if (section != null) {
+				score = new BottleneckScoreDao().findCurrentScore(connection, courseId, section.getTermId());
+			}
+			String riskLevel = null;
+			String riskReason = null;
+			if (score != null) {
+				riskLevel = score.getRiskLevel();
+				riskReason = score.getReason(dependents.size());
+			}
 			boolean completed = studentId != null && new CompletedDao().hasPassed(connection, studentId, courseId);
 
 			return new CoursePage(course,
 					prerequisites.findGroupsForCoursePage(connection, courseId, catalogYear), upperDivisionGe,
-					prerequisites.findDependents(connection, courseId, catalogYear),
+					dependents,
 					new CourseExclusionDao().findClosedBy(connection, courseId),
-					section, riskLevel, completed);
+					section, riskLevel, riskReason, completed);
 		}
 	}
 
