@@ -40,6 +40,11 @@ public class BottleneckScore {
 
 	// plain-English explanation of the numbers behind the risk label
 	public String getReason() {
+		return getReason(dependentCourseCount);
+	}
+
+	// plain-English explanation using the dependent count for the viewer's catalog year
+	public String getReason(int visibleDependentCount) {
 		String seatPart;
 		String seatWord = "seats";
 		if (totalCapacity == 1) {
@@ -62,10 +67,10 @@ public class BottleneckScore {
 		}
 
 		String courseWord = "courses";
-		if (dependentCourseCount == 1) {
+		if (visibleDependentCount == 1) {
 			courseWord = "course";
 		}
-		String depPart = "prerequisite for " + dependentCourseCount + " " + courseWord;
+		String depPart = "prerequisite for " + visibleDependentCount + " " + courseWord;
 		return seatPart + " · " + depPart;
 	}
 }

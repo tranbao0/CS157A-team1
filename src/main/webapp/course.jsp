@@ -299,7 +299,7 @@
 	}
 %>
 			<span class="risk risk--<%= esc(riskClass) %>"><%= esc(riskLevel) %> risk</span>
-			<span class="titlerow__note"><%= esc(bottleneck.getReason()) %> &middot; Sample data</span>
+			<span class="titlerow__note"><%= esc(bottleneck.getReason(dependents.size())) %> &middot; Sample data</span>
 <% } %>
 		</div>
 		<p class="detail-desc"><%= course.get("description") == null ? "No description available." : esc(course.get("description")) %></p>
