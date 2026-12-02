@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.coursecraft.model.AdminSection;
+import com.coursecraft.model.CourseSection;
 import com.coursecraft.model.EnrollmentSnapshot;
 
 // SQL for sections and enrollment_snapshots tables lives here
@@ -246,5 +247,34 @@ public class SectionDao {
 			return null;
 		}
 		return value;
+	}
+
+	// active sections of one course in sessions not over yet, with latest snapshot, newest term first
+	public List<CourseSection> findActiveForCourse(Connection connection, int courseId) throws SQLException {
+		String sql = "SELECT s.section_id, s.session_id, t.term_id, s.section_code, "
+				+ "       es.seat_capacity, es.open_seats, es.waitlist_count, "
+				+ "       CONCAT(t.season, ' ', t.year) AS term_label "
+				+ "FROM sections s "
+				+ "JOIN sessions se ON se.session_id = s.session_id "
+				+ "JOIN terms t ON t.term_id = se.term_id "
+				+ "LEFT JOIN enrollment_snapshots es ON es.section_id = s.section_id "
+				+ "  AND es.captured_at = (SELECT MAX(captured_at) FROM enrollment_snapshots "
+				+ "                        WHERE section_id = s.section_id) "
+				+ "WHERE s.course_id = ? AND se.end_date >= CURDATE() AND s.status = 'Active' "
+				+ "ORDER BY t.term_id DESC, s.section_code";
+
+		List<CourseSection> sections = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, courseId);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					sections.add(new CourseSection(rs.getInt("section_id"), rs.getInt("session_id"),
+							rs.getInt("term_id"), rs.getString("section_code"), rs.getString("term_label"),
+							rs.getString("seat_capacity"), rs.getString("open_seats"),
+							rs.getString("waitlist_count")));
+				}
+			}
+		}
+		return sections;
 	}
 }
