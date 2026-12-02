@@ -28,10 +28,10 @@ public class TranscriptService {
 		}
 	}
 
-	// majors import can match transcript's plan line to
+	// majors import can match transcript's plan line to, only those with a complete roadmap
 	public List<Major> listMajors() throws SQLException {
 		try (Connection connection = Db.getConnection()) {
-			return new RoadmapDao().findMajorsWithRoadmap(connection);
+			return new RoadmapDao().findMajorsWithCompleteRoadmap(connection);
 		}
 	}
 
@@ -140,7 +140,7 @@ public class TranscriptService {
 	/*
 	 * Saves checkboxes and, when import found a major, sets student to that major in one transaction,
 	 * so failure never leaves courses saved without the major or the other way round.
-	 * majorId is ignored when it matches current major (keeps catalog year picked on Profile) or has no roadmap.
+	 * majorId is ignored when it matches current major (keeps catalog year picked on Profile) or has no complete roadmap.
 	 * Gives new major's name when major changed, null otherwise.
 	 */
 	public String save(int studentId, List<Integer> shown, Set<Integer> ticked, Integer majorId)
