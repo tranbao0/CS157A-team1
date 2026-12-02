@@ -95,9 +95,10 @@ public class RoadmapDao {
 		}
 	}
 
-	// majors that have at least one roadmap, since a major without one cannot be saved on student
-	public List<Major> findMajorsWithRoadmap(Connection connection) throws SQLException {
-		String sql = "SELECT DISTINCT m.major_id, m.name FROM majors m JOIN roadmaps r ON r.major_id = m.major_id";
+	// majors transcript upload can match, those with at least one complete roadmap (same rule as Profile list)
+	public List<Major> findMajorsWithCompleteRoadmap(Connection connection) throws SQLException {
+		String sql = "SELECT DISTINCT m.major_id, m.name FROM majors m JOIN roadmaps r ON r.major_id = m.major_id "
+				+ "WHERE " + COMPLETE_ROADMAP;
 
 		List<Major> majors = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql);
@@ -110,16 +111,16 @@ public class RoadmapDao {
 	}
 
 	/*
-	 * Roadmap of one major for a catalog year, null when major has none.
-	 * Picks that year when major has it, else newest year before it, else closest year after it.
-	 * catalogYear null (student had no major yet) picks newest year.
+	 * Complete roadmap of one major for a catalog year, null when major has none.
+	 * Picks that year when it is complete, else newest complete year before it, else closest complete year after it.
+	 * catalogYear null (student had no major yet) picks newest complete year.
 	 * First ORDER BY part puts years at or before catalogYear first, second sorts them newest first
 	 * and later years oldest first.
 	 */
 	public Integer findForMajor(Connection connection, int majorId, Integer catalogYear) throws SQLException {
-		String sql = "SELECT roadmap_id FROM roadmaps WHERE major_id = ? "
-				+ "ORDER BY catalog_year <= ? DESC, "
-				+ "         CASE WHEN catalog_year <= ? THEN -catalog_year ELSE catalog_year END "
+		String sql = "SELECT r.roadmap_id FROM roadmaps r WHERE r.major_id = ? AND (" + COMPLETE_ROADMAP + ") "
+				+ "ORDER BY r.catalog_year <= ? DESC, "
+				+ "         CASE WHEN r.catalog_year <= ? THEN -r.catalog_year ELSE r.catalog_year END "
 				+ "LIMIT 1";
 
 		int year = catalogYear == null ? Integer.MAX_VALUE : catalogYear;
