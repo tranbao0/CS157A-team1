@@ -279,13 +279,17 @@ public class RoadmapDao {
 				+ "        WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
 				+ "        ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
 				+ "        LIMIT 1) AS planned_term, "
-				+ "       COALESCE((SELECT t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
-				+ "                 FROM plan_entries pe "
-				+ "                 JOIN sessions se ON se.session_id = pe.session_id "
-				+ "                 JOIN terms t ON t.term_id = se.term_id "
-				+ "                 WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
-				+ "                 ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
-				+ "                 LIMIT 1), 999999) AS term_order "
+				+ "       CASE WHEN EXISTS (SELECT 1 FROM completed cp "
+				+ "                         WHERE cp.student_id = s.student_id AND cp.course_id = c.course_id "
+				+ "                           AND cp.taken_and_passed = 1) "
+				+ "            THEN 0 "
+				+ "            ELSE COALESCE((SELECT t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
+				+ "                           FROM plan_entries pe "
+				+ "                           JOIN sessions se ON se.session_id = pe.session_id "
+				+ "                           JOIN terms t ON t.term_id = se.term_id "
+				+ "                           WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
+				+ "                           ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
+				+ "                           LIMIT 1), 999999) END AS term_order "
 				+ "FROM students s "
 				+ "JOIN elective_groups eg ON eg.roadmap_id = s.roadmap_id "
 				+ "JOIN elective_group_courses egc ON egc.group_id = eg.group_id "
@@ -297,7 +301,7 @@ public class RoadmapDao {
 				+ "    OR EXISTS (SELECT 1 FROM plan_entries pe "
 				+ "               WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id)) "
 				+ "ORDER BY eg.group_id, passed DESC, term_order, "
-				+ "         c.subject, CAST(c.course_number AS UNSIGNED), c.course_number";
+				+ "         c.subject, CAST(c.course_number AS UNSIGNED), c.course_number, c.course_id";
 
 		List<GroupTakenCourse> list = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
