@@ -42,7 +42,11 @@ public class ElectiveGroupStatus {
 	public String getProgressText() {
 		List<String> parts = new ArrayList<>();
 		if (minCourses != null) {
-			parts.add(doneCourses + " of " + minCourses + (minCourses == 1 ? " course" : " courses"));
+			String courseWord = " courses";
+			if (minCourses == 1) {
+				courseWord = " course";
+			}
+			parts.add(doneCourses + " of " + minCourses + courseWord);
 		}
 		if (minUnits != null) {
 			parts.add(UnitRules.format(doneUnits) + " of " + UnitRules.format(minUnits) + " units");

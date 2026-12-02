@@ -49,8 +49,7 @@ The URL depends on the deployed folder name, for example `http://localhost:8080/
 ## Running tests
 
 Tests live in `src/test/java` and use JUnit 6 (`lib/test/junit-platform-console-standalone-6.1.3.jar`).
-`StudentDaoTest` needs local MySQL running with `sql/schema.sql` and `sql/seed.sql` loaded.
-`SeedDataTest` only reads `sql/seed.sql` and needs no database.
+`StudentDaoTest`, `SeedDataTest`, and the other database tests need local MySQL running with `sql/schema.sql` and `sql/seed.sql` loaded.
 
 From the repo root in Git Bash, set `TC` to your Tomcat folder, then compile and run:
 

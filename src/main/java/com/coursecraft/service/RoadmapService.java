@@ -86,7 +86,10 @@ public class RoadmapService {
 
 			for (ElectiveSlotRow slot : dao.findElectiveSlotsForStudent(connection, studentId)) {
 				Queue<RoadmapCourse> queue = slotFillQueues.get(slot.groupId);
-				RoadmapCourse filled = (queue != null && !queue.isEmpty()) ? queue.poll() : null;
+				RoadmapCourse filled = null;
+				if (queue != null && !queue.isEmpty()) {
+					filled = queue.poll();
+				}
 				RoadmapElectiveSlot resolved = new RoadmapElectiveSlot(
 						slot.slotId, slot.groupId, slot.groupName, slot.suggestedTerm, slot.units, filled);
 				if (!byTerm.containsKey(slot.suggestedTerm)) {
