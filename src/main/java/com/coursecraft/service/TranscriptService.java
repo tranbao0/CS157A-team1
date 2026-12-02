@@ -22,6 +22,17 @@ import com.coursecraft.util.Db;
 // transcript rules live here, TranscriptServlet only reads form and picks page
 public class TranscriptService {
 
+	private final CompletedDao completedDao;
+
+	public TranscriptService() {
+		this(new CompletedDao());
+	}
+
+	// tests pass a CompletedDao that fails, to check save() rolls back major and courses together
+	TranscriptService(CompletedDao completedDao) {
+		this.completedDao = completedDao;
+	}
+
 	public List<TranscriptCourse> listCourses(int studentId) throws SQLException {
 		try (Connection connection = Db.getConnection()) {
 			return new CourseDao().findForTranscript(connection, studentId);
@@ -161,7 +172,7 @@ public class TranscriptService {
 						newMajor = students.findMajor(connection, studentId).getName();
 					}
 				}
-				new CompletedDao().saveChecked(connection, studentId, shown, ticked);
+				completedDao.saveChecked(connection, studentId, shown, ticked);
 				connection.commit();
 				return newMajor;
 			} catch (SQLException e) {
