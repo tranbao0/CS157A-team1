@@ -9,6 +9,7 @@
 	<title>Profile - CourseCraft</title>
 	<%@ include file="/WEB-INF/jspf/head.jspf" %>
 	<script src="<%= request.getContextPath() %>/js/header.js" defer></script>
+	<script src="<%= request.getContextPath() %>/js/select-menu.js" defer></script>
 </head>
 <body>
 

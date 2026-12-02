@@ -96,6 +96,13 @@
     if (fromHistory || query.value === typedQuery) {
       query.value = nextQuery.value;
     }
+    // Back and Forward change the term too, so the picker shows the term of the page now shown.
+    var termSelect = document.getElementById('catalog-term');
+    var nextTermSelect = page.getElementById('catalog-term');
+    if (termSelect && nextTermSelect && termSelect.value !== nextTermSelect.value) {
+      termSelect.value = nextTermSelect.value;
+      termSelect.dispatchEvent(new Event('menu-refresh'));
+    }
     results.classList.add('catalog-swapping');
     document.dispatchEvent(new Event('catalog-swapped'));
   }
@@ -164,6 +171,16 @@
     event.preventDefault();
     loadFromControls(new URL(link.href));
   });
+
+  // Picking a term swaps the table like the filter links do; the typed search text comes along.
+  var termForm = document.getElementById('catalog-term-form');
+  if (termForm) {
+    termForm.addEventListener('change', function () {
+      var url = new URL(termForm.action);
+      url.search = new URLSearchParams(new FormData(termForm));
+      loadFromControls(url);
+    });
+  }
 
   var modifiedSubmit = false;
   form.addEventListener('click', function (event) {
