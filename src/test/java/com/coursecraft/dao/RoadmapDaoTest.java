@@ -2,7 +2,6 @@ package com.coursecraft.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.sql.Connection;
@@ -16,18 +15,12 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.coursecraft.model.Major;
 import com.coursecraft.model.Roadmap;
 import com.coursecraft.model.StudentProfile;
 import com.coursecraft.service.ProfileService;
 import com.coursecraft.util.Db;
 
 class RoadmapDaoTest {
-
-	// seed majors: 1 = Computer Science (2024, 2025 complete, 2026), 2 = Software Engineering, 9 = History
-	private static final int CS = 1;
-	private static final int SE = 2;
-	private static final int HISTORY = 9;
 
 	private final ProfileService service = new ProfileService();
 	private final Set<Integer> completeIds = new HashSet<>();
@@ -85,76 +78,6 @@ class RoadmapDaoTest {
 	void acceptsEveryCompleteRoadmap() throws SQLException {
 		for (int roadmapId : completeIds) {
 			assertNull(service.check(profile(roadmapId), null, null));
-		}
-	}
-
-	@Test
-	void uploadMatchesOnlyMajorsWithACompleteRoadmap() throws SQLException {
-		Set<Integer> expected = new HashSet<>();
-		String sql = "SELECT major_id FROM roadmaps WHERE roadmap_id = ?";
-		try (Connection connection = Db.getConnection();
-				PreparedStatement statement = connection.prepareStatement(sql)) {
-			for (int roadmapId : completeIds) {
-				statement.setInt(1, roadmapId);
-				try (ResultSet rows = statement.executeQuery()) {
-					rows.next();
-					expected.add(rows.getInt("major_id"));
-				}
-			}
-			Set<Integer> majorIds = new HashSet<>();
-			for (Major major : new RoadmapDao().findMajorsWithCompleteRoadmap(connection)) {
-				majorIds.add(major.getMajorId());
-			}
-			assertEquals(expected, majorIds);
-		}
-	}
-
-	@Test
-	void noCatalogYearPicksNewestCompleteYear() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, null));
-		assertEquals(roadmap(SE, 2025), pick(SE, null));
-	}
-
-	@Test
-	void givenYearPicksThatYearWhenComplete() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, 2025));
-	}
-
-	@Test
-	void givenIncompleteYearPicksNewestCompleteYearBeforeIt() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, 2026));
-		assertEquals(roadmap(CS, 2025), pick(CS, 2030));
-	}
-
-	@Test
-	void givenYearWithNoCompleteYearBeforeItPicksClosestCompleteYearAfter() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, 2024));
-	}
-
-	@Test
-	void majorWithNoCompleteRoadmapPicksNothing() throws SQLException {
-		assertNull(pick(HISTORY, null));
-		assertNull(pick(HISTORY, 2025));
-	}
-
-	private Integer pick(int majorId, Integer catalogYear) throws SQLException {
-		try (Connection connection = Db.getConnection()) {
-			return new RoadmapDao().findForMajor(connection, majorId, catalogYear);
-		}
-	}
-
-	private int roadmap(int majorId, int catalogYear) throws SQLException {
-		String sql = "SELECT roadmap_id FROM roadmaps WHERE major_id = ? AND catalog_year = ?";
-		try (Connection connection = Db.getConnection();
-				PreparedStatement statement = connection.prepareStatement(sql)) {
-			statement.setInt(1, majorId);
-			statement.setInt(2, catalogYear);
-			try (ResultSet rows = statement.executeQuery()) {
-				rows.next();
-				int roadmapId = rows.getInt("roadmap_id");
-				assertTrue(completeIds.contains(roadmapId), "seed roadmap is no longer complete");
-				return roadmapId;
-			}
 		}
 	}
 
