@@ -7,10 +7,13 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.coursecraft.model.CourseLink;
+import com.coursecraft.model.CoursePrerequisiteGroup;
 import com.coursecraft.model.PrerequisiteGroup;
 
 // SQL for prerequisite_groups, counts_towards and group_accepts_category tables lives here
@@ -256,5 +259,69 @@ public class PrerequisiteDao {
 			}
 		}
 		return options;
+	}
+
+	/*
+	 * Prerequisite groups of one course for the course page, with each group's course and placement options.
+	 * Uses newest year at or before catalogYear. Left joins keep groups that have only placement options.
+	 */
+	public List<CoursePrerequisiteGroup> findGroupsForCoursePage(Connection connection, int courseId, int catalogYear)
+			throws SQLException {
+		String sql = "SELECT pg.group_id, c.course_id, c.subject, c.course_number "
+				+ "FROM prerequisite_groups pg "
+				+ "LEFT JOIN counts_towards ct ON ct.group_id = pg.group_id "
+				+ "LEFT JOIN courses c ON c.course_id = ct.course_id "
+				+ "WHERE pg.course_id = ? "
+				+ "AND pg.catalog_year = (SELECT MAX(pg2.catalog_year) FROM prerequisite_groups pg2 "
+				+ "                       WHERE pg2.course_id = pg.course_id AND pg2.catalog_year <= ?) "
+				+ "ORDER BY pg.group_id, c.subject, CAST(c.course_number AS UNSIGNED), c.course_number";
+
+		// group ID -> its course options, in the order the query gives them
+		Map<Integer, List<CourseLink>> byGroup = new LinkedHashMap<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, courseId);
+			statement.setInt(2, catalogYear);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					List<CourseLink> courses = byGroup.computeIfAbsent(rs.getInt("group_id"), id -> new ArrayList<>());
+					int optionId = rs.getInt("course_id");
+					// NULL course means the group has only placement options
+					if (!rs.wasNull()) {
+						courses.add(new CourseLink(optionId, rs.getString("subject"), rs.getString("course_number")));
+					}
+				}
+			}
+		}
+
+		List<CoursePrerequisiteGroup> groups = new ArrayList<>();
+		for (Map.Entry<Integer, List<CourseLink>> group : byGroup.entrySet()) {
+			groups.add(new CoursePrerequisiteGroup(group.getValue(), findPlacementOptions(connection, group.getKey())));
+		}
+		return groups;
+	}
+
+	// courses that list this course as a prerequisite option, using each one's newest year at or before catalogYear
+	public List<CourseLink> findDependents(Connection connection, int courseId, int catalogYear) throws SQLException {
+		String sql = "SELECT DISTINCT c.course_id, c.subject, c.course_number "
+				+ "FROM counts_towards ct "
+				+ "JOIN prerequisite_groups pg ON pg.group_id = ct.group_id "
+				+ "JOIN courses c ON c.course_id = pg.course_id "
+				+ "WHERE ct.course_id = ? "
+				+ "AND pg.catalog_year = (SELECT MAX(pg2.catalog_year) FROM prerequisite_groups pg2 "
+				+ "                       WHERE pg2.course_id = pg.course_id AND pg2.catalog_year <= ?) "
+				+ "ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number";
+
+		List<CourseLink> dependents = new ArrayList<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, courseId);
+			statement.setInt(2, catalogYear);
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					dependents.add(new CourseLink(rs.getInt("course_id"), rs.getString("subject"),
+							rs.getString("course_number")));
+				}
+			}
+		}
+		return dependents;
 	}
 }
