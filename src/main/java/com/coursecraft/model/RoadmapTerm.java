@@ -37,7 +37,10 @@ public class RoadmapTerm {
 	}
 
 	public String getLabel() {
-		return termNumber > 0 ? "Term " + termNumber : "Unscheduled";
+		if (termNumber > 0) {
+			return "Term " + termNumber;
+		}
+		return "Unscheduled";
 	}
 
 	public List<RoadmapCourse> getCourses() {

@@ -126,7 +126,8 @@
                         <c:set var="yearNumber" value="${(term.termNumber + 1 - (term.termNumber + 1) % 2) / 2}"/>
                         <c:set var="termLabel">Year ${fn:substringBefore(yearNumber, '.')} · ${term.termNumber % 2 == 1 ? 'Fall' : 'Spring'}</c:set>
                     </c:if>
-                    <details class="tx-group rm-term ${termTotal > 0 and termDone == termTotal ? 'is-done' : ''}" ${termTotal > 0 and termDone == termTotal ? '' : 'open'}>
+                    <c:set var="termComplete" value="${termTotal > 0 and termDone == termTotal}"/>
+                    <details class="tx-group rm-term<c:if test='${termComplete}'> is-done</c:if>"<c:if test="${not termComplete}"> open</c:if>>
                         <summary class="tx-group__title">
                             <span><c:out value="${termLabel}"/></span>
                             <span class="tx-group__count"><c:if test="${termTotal > 0 and termDone == termTotal}">✓ All </c:if>${termDone}<c:if test="${termDone != termTotal}"> of ${termTotal}</c:if> completed · <c:out value="${term.unitsText}"/> units</span>

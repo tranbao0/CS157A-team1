@@ -123,7 +123,10 @@ public class RoadmapDao {
 				+ "         CASE WHEN r.catalog_year <= ? THEN -r.catalog_year ELSE r.catalog_year END "
 				+ "LIMIT 1";
 
-		int year = catalogYear == null ? Integer.MAX_VALUE : catalogYear;
+		int year = Integer.MAX_VALUE;
+		if (catalogYear != null) {
+			year = catalogYear;
+		}
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
 			statement.setInt(1, majorId);
 			statement.setInt(2, year);
@@ -217,9 +220,15 @@ public class RoadmapDao {
 			try (ResultSet rs = statement.executeQuery()) {
 				while (rs.next()) {
 					double u = rs.getDouble("min_units");
-					Double minUnits = rs.wasNull() ? null : u;
+					Double minUnits = u;
+					if (rs.wasNull()) {
+						minUnits = null;
+					}
 					int c = rs.getInt("min_courses");
-					Integer minCourses = rs.wasNull() ? null : c;
+					Integer minCourses = c;
+					if (rs.wasNull()) {
+						minCourses = null;
+					}
 					groups.add(new ElectiveGroupRow(
 							rs.getInt("group_id"), rs.getString("name"), minUnits, minCourses));
 				}
@@ -270,13 +279,17 @@ public class RoadmapDao {
 				+ "        WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
 				+ "        ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
 				+ "        LIMIT 1) AS planned_term, "
-				+ "       COALESCE((SELECT t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
-				+ "                 FROM plan_entries pe "
-				+ "                 JOIN sessions se ON se.session_id = pe.session_id "
-				+ "                 JOIN terms t ON t.term_id = se.term_id "
-				+ "                 WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
-				+ "                 ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
-				+ "                 LIMIT 1), 999999) AS term_order "
+				+ "       CASE WHEN EXISTS (SELECT 1 FROM completed cp "
+				+ "                         WHERE cp.student_id = s.student_id AND cp.course_id = c.course_id "
+				+ "                           AND cp.taken_and_passed = 1) "
+				+ "            THEN 0 "
+				+ "            ELSE COALESCE((SELECT t.year * 10 + FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
+				+ "                           FROM plan_entries pe "
+				+ "                           JOIN sessions se ON se.session_id = pe.session_id "
+				+ "                           JOIN terms t ON t.term_id = se.term_id "
+				+ "                           WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id "
+				+ "                           ORDER BY t.year, FIELD(t.season, 'Winter', 'Spring', 'Summer', 'Fall') "
+				+ "                           LIMIT 1), 999999) END AS term_order "
 				+ "FROM students s "
 				+ "JOIN elective_groups eg ON eg.roadmap_id = s.roadmap_id "
 				+ "JOIN elective_group_courses egc ON egc.group_id = eg.group_id "
@@ -288,7 +301,7 @@ public class RoadmapDao {
 				+ "    OR EXISTS (SELECT 1 FROM plan_entries pe "
 				+ "               WHERE pe.student_id = s.student_id AND pe.course_id = c.course_id)) "
 				+ "ORDER BY eg.group_id, passed DESC, term_order, "
-				+ "         c.subject, CAST(c.course_number AS UNSIGNED), c.course_number";
+				+ "         c.subject, CAST(c.course_number AS UNSIGNED), c.course_number, c.course_id";
 
 		List<GroupTakenCourse> list = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {

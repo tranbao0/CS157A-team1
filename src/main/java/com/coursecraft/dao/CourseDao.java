@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.coursecraft.model.Course;
+import com.coursecraft.model.CourseDetail;
 import com.coursecraft.model.GeArea;
 import com.coursecraft.model.TranscriptCourse;
 
@@ -99,5 +100,26 @@ public class CourseDao {
 			}
 		}
 		return courses;
+	}
+
+	// one course with its GE area name for the course page, null when no course has this ID
+	// ge_area_code can be NULL, so LEFT JOIN keeps courses with no GE area
+	public CourseDetail findDetail(Connection connection, int courseId) throws SQLException {
+		String sql = "SELECT c.course_id, c.subject, c.course_number, c.title, c.units, c.description, "
+				+ "       c.ge_area_code, g.name AS ge_name "
+				+ "FROM courses c LEFT JOIN ge_areas g ON g.code = c.ge_area_code "
+				+ "WHERE c.course_id = ?";
+
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, courseId);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					return null;
+				}
+				return new CourseDetail(rs.getInt("course_id"), rs.getString("subject"),
+						rs.getString("course_number"), rs.getString("title"), rs.getString("units"),
+						rs.getString("description"), rs.getString("ge_area_code"), rs.getString("ge_name"));
+			}
+		}
 	}
 }
