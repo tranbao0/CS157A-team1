@@ -67,10 +67,13 @@ public class BottleneckScore {
 		}
 
 		String courseWord = "courses";
-		if (visibleDependentCount == 1) {
+		if (dependentCourseCount == 1) {
 			courseWord = "course";
 		}
-		String depPart = "prerequisite for " + visibleDependentCount + " " + courseWord;
+		String depPart = "prerequisite for " + dependentCourseCount + " " + courseWord;
+		if (visibleDependentCount != dependentCourseCount) {
+			depPart = depPart + " (current catalog)";
+		}
 		return seatPart + " · " + depPart;
 	}
 }
