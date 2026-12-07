@@ -25,6 +25,12 @@
     <c:when test="${navPage == 'plan'}"><a class="nav-link is-active" aria-current="page" href="${pageContext.request.contextPath}/plan">My plan</a></c:when>
     <c:otherwise><a class="nav-link" href="${pageContext.request.contextPath}/plan">My plan</a></c:otherwise>
 </c:choose>
+<c:if test="${sessionScope.isAdmin}">
+<c:choose>
+	<c:when test="${navPage == 'admin'}"><a class="nav-link is-active" aria-current="page" href="${pageContext.request.contextPath}/admin">Admin</a></c:when>
+	<c:otherwise><a class="nav-link" href="${pageContext.request.contextPath}/admin">Admin</a></c:otherwise>
+</c:choose>
+</c:if>
 	</nav>
 <%-- sign-in page has its own forms, so no account buttons there --%>
 <c:if test="${navPage != 'auth'}">
