@@ -125,7 +125,12 @@ public class CourseServlet extends HttpServlet {
 			default -> "/catalog.jsp";
 		};
 		String place = placeParams(request);
-		return request.getContextPath() + path + (place.isEmpty() ? "" : "?" + place.substring(1));
+		String href = request.getContextPath() + path + (place.isEmpty() ? "" : "?" + place.substring(1));
+		// on phones side card sits below the table, so Back scrolls to it like other Completed courses links
+		if (path.equals("/catalog.jsp") && "completed".equals(request.getParameter("rail"))) {
+			href += "#catalog-rail";
+		}
+		return href;
 	}
 
 	// course ID from ?id=, null when missing or not a number
