@@ -95,7 +95,7 @@ public class CourseServlet extends HttpServlet {
 		return "";
 	}
 
-	// term, filter and search of that page, each one starts with &
+	// term, filter, side tab and search of that page, each one starts with &
 	private static String placeParams(HttpServletRequest request) {
 		String params = "";
 		String term = request.getParameter("term");
@@ -104,6 +104,9 @@ public class CourseServlet extends HttpServlet {
 		}
 		if ("1".equals(request.getParameter("open"))) {
 			params += "&open=1";
+		}
+		if ("completed".equals(request.getParameter("rail"))) {
+			params += "&rail=completed";
 		}
 		for (String name : new String[] { "q", "area" }) {
 			String value = request.getParameter(name);

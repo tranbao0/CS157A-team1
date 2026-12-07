@@ -116,9 +116,10 @@
 		termLabel = chosenTerm.getLabel();
 	}
 
-	// course page builds its Back link from these, completedCourses.tag reads the attribute
+	// course page builds its Back link from these
 	String courseParams = "&" + catalogParams(termId, openOnly, query);
-	request.setAttribute("courseParams", courseParams);
+	// completedCourses.tag reads this one, its links sit in Completed courses tab, so Back opens that tab
+	request.setAttribute("courseParams", courseParams + "&rail=completed");
 
 	// Filters are fixed text. User input is bound, never concatenated.
 	StringBuilder sql = new StringBuilder(
