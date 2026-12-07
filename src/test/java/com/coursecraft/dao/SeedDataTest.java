@@ -185,6 +185,33 @@ class SeedDataTest {
 		}
 	}
 
+	@Test
+	void everyStudentRoadmapHasRequiredCoursesAndGeAreas() throws SQLException {
+		String sql = "SELECT s.email, r.roadmap_id, "
+				+ "       EXISTS (SELECT 1 FROM requires_course rc WHERE rc.roadmap_id = r.roadmap_id) AS has_courses, "
+				+ "       EXISTS (SELECT 1 FROM requires_ge_area rga WHERE rga.roadmap_id = r.roadmap_id) AS has_ge "
+				+ "FROM students s "
+				+ "JOIN roadmaps r ON r.roadmap_id = s.roadmap_id "
+				+ "WHERE s.roadmap_id IS NOT NULL "
+				+ "ORDER BY s.student_id";
+
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			int checked = 0;
+			while (rs.next()) {
+				checked++;
+				String email = rs.getString("email");
+				int roadmapId = rs.getInt("roadmap_id");
+				assertTrue(rs.getBoolean("has_courses"),
+						"Roadmap " + roadmapId + " for " + email + " is missing requires_course rows");
+				assertTrue(rs.getBoolean("has_ge"),
+						"Roadmap " + roadmapId + " for " + email + " is missing requires_ge_area rows");
+			}
+			assertTrue(checked > 0, "Expected seeded students with roadmaps");
+		}
+	}
+
 	// course with 2025 rules but none at or before student's catalog year would show no prerequisites at all
 	@Test
 	void coursesWith2025PrerequisitesHaveRulesForEarlierStudentYears() throws SQLException {

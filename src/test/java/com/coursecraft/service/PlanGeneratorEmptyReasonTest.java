@@ -24,7 +24,9 @@ class PlanGeneratorEmptyReasonTest {
 	@Test
 	void allCoursesPassedOnPartialRoadmap() throws Exception {
 		checkPreview(3, "partialRoadmap",
-				"UPDATE students SET roadmap_id = 3 WHERE student_id = 3",
+				"INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, requirement_type) "
+						+ "VALUES (5, 1, 1, 'Major'), (5, 2, 2, 'Major'), (5, 6, 4, 'Major')",
+				"UPDATE students SET roadmap_id = 5 WHERE student_id = 3",
 				"DELETE FROM completed WHERE student_id = 3 AND course_id = 1",
 				"INSERT INTO completed (student_id, course_id, taken_and_passed) "
 						+ "VALUES (3, 1, 1), (3, 2, 1), (3, 6, 1)");
@@ -33,11 +35,13 @@ class PlanGeneratorEmptyReasonTest {
 	@Test
 	void completeRoadmapWithPassedAndSavedCourses() throws Exception {
 		checkPreview(3, "nothingLeft",
-				"UPDATE students SET roadmap_id = 3 WHERE student_id = 3",
+				"INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, requirement_type) "
+						+ "VALUES (5, 1, 1, 'Major'), (5, 2, 2, 'Major'), (5, 6, 4, 'Major')",
+				"UPDATE students SET roadmap_id = 5 WHERE student_id = 3",
 				"DELETE FROM completed WHERE student_id = 3 AND course_id = 1",
 				"INSERT INTO completed (student_id, course_id, taken_and_passed) "
 						+ "VALUES (3, 1, 1), (3, 2, 1), (3, 6, 1)",
-				"INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES (3, '1A')",
+				"INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES (5, '1A')",
 				"INSERT INTO plan_entries (student_id, course_id, session_id, added_at) VALUES (3, 22, 8, NOW())");
 	}
 
@@ -49,7 +53,9 @@ class PlanGeneratorEmptyReasonTest {
 	@Test
 	void partialRoadmapWithUnplacedCourses() throws Exception {
 		checkPreview(3, null,
-				"UPDATE students SET roadmap_id = 3 WHERE student_id = 3",
+				"INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, requirement_type) "
+						+ "VALUES (5, 1, 1, 'Major'), (5, 2, 2, 'Major'), (5, 6, 4, 'Major')",
+				"UPDATE students SET roadmap_id = 5 WHERE student_id = 3",
 				"UPDATE sessions SET start_date = CURDATE() WHERE start_date > CURDATE()");
 	}
 
