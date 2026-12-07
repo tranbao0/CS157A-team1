@@ -43,6 +43,8 @@
 	boolean canEdit = (Boolean) request.getAttribute("canEdit");
 	String nextPath = (String) request.getAttribute("nextPath");
 	String signInHref = (String) request.getAttribute("signInHref");
+	String backHref = (String) request.getAttribute("backHref");
+	String courseParams = (String) request.getAttribute("courseParams");
 	PlanAvailability planAvailability = (PlanAvailability) request.getAttribute("planAvailability");
 
 	CourseDetail course = coursePage == null ? null : coursePage.getCourse();
@@ -86,7 +88,7 @@
 <main id="main">
 <div class="pagehead">
 	<div class="pagehead__text">
-		<p class="pagehead__back"><a class="btn btn--sm" href="<%= context %>/catalog.jsp">&larr; Back</a></p>
+		<p class="pagehead__back"><a class="btn btn--sm" href="<%= esc(backHref) %>">&larr; Back</a></p>
 <% if (loadError == null) { %>
 		<div class="titlerow">
 			<h1 class="pagehead__title"><span class="pagehead__term"><%= esc(code) %></span><%= esc(rest) %></h1>
@@ -143,7 +145,7 @@ for (CoursePrerequisiteGroup group : groups) {
 				<% if (shownGroups > 1) { %> <em>and</em> <% } %><%
 	List<CourseLink> options = group.getCourses();
 	for (int i = 0; i < options.size(); i++) {
-		CourseLink pre = options.get(i); %><% if (i > 0) { %> <em>or</em> <% } %><a class="course-link" href="<%= context %>/course.jsp?id=<%= pre.getCourseId() %>"><%= esc(pre.getSubject()) %> <%= esc(pre.getCourseNumber()) %></a><%
+		CourseLink pre = options.get(i); %><% if (i > 0) { %> <em>or</em> <% } %><a class="course-link" href="<%= context %>/course.jsp?id=<%= pre.getCourseId() %><%= esc(courseParams) %>"><%= esc(pre.getSubject()) %> <%= esc(pre.getCourseNumber()) %></a><%
 	}
 	if (!group.getPlacements().isEmpty()) {
 		if (!options.isEmpty()) { %> <em>or</em> <% }
@@ -158,7 +160,7 @@ for (CoursePrerequisiteGroup group : groups) {
 			<dt>Not open to students who completed</dt>
 			<dd>
 <%   for (int i = 0; i < closedBy.size(); i++) {
-		CourseLink other = closedBy.get(i); %><% if (i > 0) { %> <em>or</em> <% } %><a class="course-link" href="<%= context %>/course.jsp?id=<%= other.getCourseId() %>"><%= esc(other.getSubject()) %> <%= esc(other.getCourseNumber()) %></a><%
+		CourseLink other = closedBy.get(i); %><% if (i > 0) { %> <em>or</em> <% } %><a class="course-link" href="<%= context %>/course.jsp?id=<%= other.getCourseId() %><%= esc(courseParams) %>"><%= esc(other.getSubject()) %> <%= esc(other.getCourseNumber()) %></a><%
 	} %>
 			</dd>
 <% } %>
@@ -170,7 +172,7 @@ for (CoursePrerequisiteGroup group : groups) {
 				None
 <% } else { %>
 <% for (int i = 0; i < dependents.size(); i++) {
-	CourseLink dep = dependents.get(i); %><%= i > 0 ? ", " : "" %><a class="course-link" href="<%= context %>/course.jsp?id=<%= dep.getCourseId() %>"><%= esc(dep.getSubject()) %> <%= esc(dep.getCourseNumber()) %></a><%
+	CourseLink dep = dependents.get(i); %><%= i > 0 ? ", " : "" %><a class="course-link" href="<%= context %>/course.jsp?id=<%= dep.getCourseId() %><%= esc(courseParams) %>"><%= esc(dep.getSubject()) %> <%= esc(dep.getCourseNumber()) %></a><%
 } %>
 <% } %>
 			</dd>
@@ -189,7 +191,7 @@ for (CoursePrerequisiteGroup group : groups) {
 <% } %>
 			<%-- actions sit under seat numbers, so student sees seats right where they decide to plan --%>
 			<form class="detail-actions" method="post"
-			      action="<%= context %>/course.jsp?id=<%= course.getCourseId() %><%= section == null ? "" : "&amp;section=" + section.getSectionId() %>">
+			      action="<%= context %>/course.jsp?id=<%= course.getCourseId() %><%= section == null ? "" : "&amp;section=" + section.getSectionId() %><%= esc(courseParams) %>">
 <% if (!signedIn) { %>
 				<%-- visitor gets sign-in link here, checkbox below stays out since visitor cannot use it --%>
 				<a class="detail-actions__hint" href="<%= esc(signInHref) %>">Sign in to mark courses completed</a>

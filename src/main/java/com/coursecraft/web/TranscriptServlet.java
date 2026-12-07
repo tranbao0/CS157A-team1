@@ -97,6 +97,14 @@ public class TranscriptServlet extends HttpServlet {
 		request.setAttribute("savedMessage", session.getAttribute(SAVED_MESSAGE));
 		session.removeAttribute(SAVED_MESSAGE);
 
+		// course links carry these, so Back on course page returns to this page and search
+		String courseParams = "&from=transcript";
+		if (searching) {
+			courseParams += "&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8)
+					+ "&area=" + URLEncoder.encode(areaKey, StandardCharsets.UTF_8);
+		}
+		request.setAttribute("courseParams", courseParams);
+
 		request.setAttribute("query", query);
 		request.setAttribute("areaKey", areaKey);
 		request.setAttribute("groups", groups);

@@ -83,7 +83,46 @@ public class CourseServlet extends HttpServlet {
 		if (section != null && section.matches("\\d+")) {
 			back += "&section=" + section;
 		}
-		response.sendRedirect(back);
+		response.sendRedirect(back + fromParam(request) + placeParams(request));
+	}
+
+	// page the student came from, empty for catalog, only known names pass so Back never leaves the app
+	private static String fromParam(HttpServletRequest request) {
+		String from = request.getParameter("from");
+		if ("plan".equals(from) || "transcript".equals(from)) {
+			return "&from=" + from;
+		}
+		return "";
+	}
+
+	// term, filter and search of that page, each one starts with &
+	private static String placeParams(HttpServletRequest request) {
+		String params = "";
+		String term = request.getParameter("term");
+		if (term != null && term.matches("\\d{1,9}")) {
+			params += "&term=" + term;
+		}
+		if ("1".equals(request.getParameter("open"))) {
+			params += "&open=1";
+		}
+		for (String name : new String[] { "q", "area" }) {
+			String value = request.getParameter(name);
+			if (value != null && !value.isBlank()) {
+				params += "&" + name + "=" + URLEncoder.encode(value.trim(), StandardCharsets.UTF_8);
+			}
+		}
+		return params;
+	}
+
+	// address for Back button
+	private static String backHref(HttpServletRequest request) {
+		String path = switch (fromParam(request)) {
+			case "&from=plan" -> "/plan";
+			case "&from=transcript" -> "/transcript";
+			default -> "/catalog.jsp";
+		};
+		String place = placeParams(request);
+		return request.getContextPath() + path + (place.isEmpty() ? "" : "?" + place.substring(1));
 	}
 
 	// course ID from ?id=, null when missing or not a number
@@ -124,6 +163,9 @@ public class CourseServlet extends HttpServlet {
 		request.setAttribute("canEdit", studentId != null);
 		request.setAttribute("email", email);
 		request.setAttribute("nextPath", nextPath);
+		request.setAttribute("backHref", backHref(request));
+		// links to other courses and Completed form pass these on, so Back still works after them
+		request.setAttribute("courseParams", fromParam(request) + placeParams(request));
 		request.setAttribute("signInHref",
 				request.getContextPath() + "/login?next=" + URLEncoder.encode(nextPath, StandardCharsets.UTF_8));
 		request.setAttribute("planAvailability", availability);
