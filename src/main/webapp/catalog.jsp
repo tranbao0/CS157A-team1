@@ -34,16 +34,20 @@
 		return out.toString();
 	}
 
-	// builds catalog address with checked term and encoded search text
-	private static String catalogHref(String context, int termId, boolean openOnly, String query) {
-		String href = context + "/catalog.jsp?term=" + termId;
+	// checked term, open filter and encoded search text, course links carry them too
+	private static String catalogParams(int termId, boolean openOnly, String query) {
+		String params = "term=" + termId;
 		if (openOnly) {
-			href += "&open=1";
+			params += "&open=1";
 		}
 		if (!query.isEmpty()) {
-			href += "&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
+			params += "&q=" + URLEncoder.encode(query, StandardCharsets.UTF_8);
 		}
-		return href;
+		return params;
+	}
+
+	private static String catalogHref(String context, int termId, boolean openOnly, String query) {
+		return context + "/catalog.jsp?" + catalogParams(termId, openOnly, query);
 	}
 %>
 <%
@@ -111,6 +115,11 @@
 		termId = chosenTerm.getTermId();
 		termLabel = chosenTerm.getLabel();
 	}
+
+	// course page builds its Back link from these
+	String courseParams = "&" + catalogParams(termId, openOnly, query);
+	// completedCourses.tag reads this one, its links sit in Completed courses tab, so Back opens that tab
+	request.setAttribute("courseParams", courseParams + "&rail=completed");
 
 	// Filters are fixed text. User input is bound, never concatenated.
 	StringBuilder sql = new StringBuilder(
@@ -299,13 +308,13 @@
 %>
 				<tr role="row">
 					<td role="cell" class="col-section">
-						<a class="course-link" href="<%= context %>/course.jsp?id=<%= esc(row[8]) %>&amp;section=<%= esc(row[9]) %>">
+						<a class="course-link" href="<%= context %>/course.jsp?id=<%= esc(row[8]) %>&amp;section=<%= esc(row[9]) %><%= esc(courseParams) %>">
 							<span class="section-code"><%= esc(row[0]) %> (<%= esc(row[1]) %>)</span>
 						</a>
 						<span class="section-num"><%= esc(row[2]) %></span>
 					</td>
 					<td role="cell" class="col-title">
-						<a class="course-link" href="<%= context %>/course.jsp?id=<%= esc(row[8]) %>&amp;section=<%= esc(row[9]) %>">
+						<a class="course-link" href="<%= context %>/course.jsp?id=<%= esc(row[8]) %>&amp;section=<%= esc(row[9]) %><%= esc(courseParams) %>">
 							<span class="course-title"><%= esc(row[3]) %></span>
 						</a>
 						<span class="course-meta"><%= esc(row[4]) %> units</span>

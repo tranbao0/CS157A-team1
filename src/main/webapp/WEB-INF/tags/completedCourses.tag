@@ -15,7 +15,8 @@
                         <span class="completed-course-mark" aria-hidden="true">✓</span>
                         <input type="hidden" name="shown" value="${course.courseId}" form="transcript-form">
                         <input class="progress-check" type="checkbox" id="complete-${course.courseId}" name="completed" value="${course.courseId}" checked form="transcript-form" aria-label="Completed: ${fn:escapeXml(course.code)}">
-                        <a class="course-link" href="${pageContext.request.contextPath}/course.jsp?id=${course.courseId}"><strong><c:out value="${course.code}"/></strong><span><c:out value="${course.title}"/></span></a>
+                        <%-- catalog-filter.js updates href when the term or search changes --%>
+                        <a class="course-link" id="completed-link-${course.courseId}" data-catalog-sync="href" href="${pageContext.request.contextPath}/course.jsp?id=${course.courseId}${fn:escapeXml(courseParams)}"><strong><c:out value="${course.code}"/></strong><span><c:out value="${course.title}"/></span></a>
                     </li>
                 </c:if>
             </c:forEach>

@@ -77,7 +77,7 @@
     var name = label;
     if (isNew) {
       name = element('a', 'course-link progress-course-link');
-      name.href = results.dataset.courseUrl + '?id=' + encodeURIComponent(course.courseId);
+      name.href = results.dataset.courseUrl + '?id=' + encodeURIComponent(course.courseId) + '&from=plan';
       label.appendChild(name);
     }
     name.appendChild(element('span', 'tx-code', course.code));
