@@ -184,4 +184,29 @@ class SeedDataTest {
 			assertFalse(rs.next(), "Found course both required and in an elective group on same roadmap");
 		}
 	}
+
+	// course with 2025 rules but none at or before student's catalog year would show no prerequisites at all
+	@Test
+	void coursesWith2025PrerequisitesHaveRulesForEarlierStudentYears() throws SQLException {
+		String sql = "SELECT c.subject, c.course_number, years.catalog_year "
+				+ "FROM (SELECT DISTINCT r.catalog_year FROM students s "
+				+ "      JOIN roadmaps r ON r.roadmap_id = s.roadmap_id WHERE r.catalog_year < 2025) years "
+				+ "CROSS JOIN courses c "
+				+ "WHERE EXISTS (SELECT 1 FROM prerequisite_groups pg "
+				+ "              WHERE pg.course_id = c.course_id AND pg.catalog_year = 2025) "
+				+ "AND NOT EXISTS (SELECT 1 FROM prerequisite_groups pg "
+				+ "                WHERE pg.course_id = c.course_id AND pg.catalog_year <= years.catalog_year) "
+				+ "ORDER BY years.catalog_year, c.course_id";
+
+		List<String> missing = new ArrayList<>();
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			while (rs.next()) {
+				missing.add(rs.getString("subject") + " " + rs.getString("course_number")
+						+ " (" + rs.getInt("catalog_year") + ")");
+			}
+		}
+		assertTrue(missing.isEmpty(), "Courses with no prerequisite rules for a student's catalog year: " + missing);
+	}
 }

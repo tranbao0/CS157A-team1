@@ -11,6 +11,7 @@ USE coursecraft;
 -- verified against the live SJSU catalog.
 -- Computer Science BS and Software Engineering BS 2025 roadmaps,
 -- their courses and 2025 prerequisites follow SJSU 2025-2026 catalog.
+-- 2024 prerequisites are copies of 2025 ones, not checked against SJSU 2024-2025 catalog.
 -- Math and Writing Enrollment Category and PPA score rules live in
 -- placement_categories, group_accepts_category and student_placements.
 -- Students are invented. Every sample student signs in with password123.
@@ -669,6 +670,26 @@ INSERT INTO group_accepts_category (group_id, category_code, min_ppa_score) VALU
   -- W-I means Area 1A is met, so it also opens ENGL 1B and Area 1B courses
   (37, 'W-I',   NULL),
   (66, 'W-I',   NULL), (67, 'W-I',   NULL), (68, 'W-I',   NULL);
+
+-- 2024 catalog: every course with 2025 groups and no 2024 group above gets copies of its 2025 groups.
+-- Copy's group_id = 2025 group_id + 100, so keep group_ids above under 100.
+-- When 2024 rules differ, list all of that course's 2024 groups above and it is skipped here.
+INSERT INTO prerequisite_groups (group_id, course_id, catalog_year)
+SELECT pg.group_id + 100, pg.course_id, 2024
+FROM prerequisite_groups pg
+WHERE pg.catalog_year = 2025
+  AND NOT EXISTS (SELECT 1 FROM prerequisite_groups older
+                  WHERE older.course_id = pg.course_id AND older.catalog_year = 2024);
+
+INSERT INTO counts_towards (group_id, course_id)
+SELECT copy.group_id, ct.course_id
+FROM counts_towards ct
+JOIN prerequisite_groups copy ON copy.group_id = ct.group_id + 100;
+
+INSERT INTO group_accepts_category (group_id, category_code, min_ppa_score)
+SELECT copy.group_id, ga.category_code, ga.min_ppa_score
+FROM group_accepts_category ga
+JOIN prerequisite_groups copy ON copy.group_id = ga.group_id + 100;
 
 -- SJSU 2025-2026 catalog notes: ENGL 1B is not open to students who completed ENGL 2, and the other way around.
 -- 37 = ENGL 1B, 66 = ENGL 2. Only seed courses with such a note.
