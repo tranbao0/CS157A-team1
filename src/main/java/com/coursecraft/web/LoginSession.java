@@ -1,7 +1,11 @@
 package com.coursecraft.web;
 
+import java.sql.SQLException;
+
+import com.coursecraft.dao.StudentDao;
 import com.coursecraft.model.Student;
 
+import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 
@@ -17,7 +21,14 @@ public final class LoginSession {
 		return session != null && session.getAttribute("studentId") != null;
 	}
 
-	public static void start(HttpServletRequest request, Student student) {
+	public static void start(HttpServletRequest request, Student student) throws ServletException {
+		boolean admin;
+		try {
+			admin = new StudentDao().isAdmin(student.getStudentId(), student.getEmail());
+		} catch (SQLException e) {
+			throw new ServletException("Could not check admin status.", e);
+		}
+
 		HttpSession oldSession = request.getSession(false);
 		if (oldSession != null) {
 			// fresh session so pre-login ID cant be reused
@@ -26,5 +37,6 @@ public final class LoginSession {
 		HttpSession session = request.getSession(true);
 		session.setAttribute("studentId", student.getStudentId());
 		session.setAttribute("email", student.getEmail());
+		session.setAttribute("isAdmin", admin);
 	}
 }

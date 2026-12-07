@@ -16,7 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-@WebServlet("/admin/sections")
+@WebServlet({ "/admin", "/admin/sections" })
 public class AdminSectionsServlet extends HttpServlet {
 
     private static final long serialVersionUID = 1L;
@@ -73,7 +73,8 @@ public class AdminSectionsServlet extends HttpServlet {
             return;
         }
 
-        String redirectUrl = req.getContextPath() + "/admin/sections";
+        String baseAdminPath = req.getContextPath() + "/admin/sections";
+        String redirectUrl = baseAdminPath;
         try {
             if ("addSection".equals(action)) {
                 int courseId = parseInt(req.getParameter("courseId"), "Course");
@@ -85,12 +86,12 @@ public class AdminSectionsServlet extends HttpServlet {
 
                 service.addSection(courseId, sessionId, classNumber, sectionCode, mode, type);
                 int termId = findTermIdForSession(sessionId);
-                redirectUrl = req.getContextPath() + "/admin/sections?termId=" + termId;
+                redirectUrl = baseAdminPath + "?termId=" + termId;
                 setFlash(req, "adminMessage", "Section added and bottleneck scores recomputed.");
 
             } else if ("updateSection".equals(action)) {
                 int sectionId = parseInt(req.getParameter("sectionId"), "Section");
-                redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
+                redirectUrl = baseAdminPath + "?sectionId=" + sectionId;
                 int courseId = parseInt(req.getParameter("courseId"), "Course");
                 int sessionId = parseInt(req.getParameter("sessionId"), "Session");
                 int classNumber = parseInt(req.getParameter("classNumber"), "Class number");
@@ -110,9 +111,9 @@ public class AdminSectionsServlet extends HttpServlet {
                     requestedTermId = parseInt(termIdParam, "Term");
                 }
                 if ("detail".equals(returnTo)) {
-                    redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
+                    redirectUrl = baseAdminPath + "?sectionId=" + sectionId;
                 } else if (requestedTermId != null) {
-                    redirectUrl = req.getContextPath() + "/admin/sections?termId=" + requestedTermId;
+                    redirectUrl = baseAdminPath + "?termId=" + requestedTermId;
                 }
                 if (requestedTermId != null) {
                     AdminSection existing = service.findSection(sectionId);
@@ -132,7 +133,7 @@ public class AdminSectionsServlet extends HttpServlet {
 
             } else if ("addSnapshot".equals(action)) {
                 int sectionId = parseInt(req.getParameter("sectionId"), "Section");
-                redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
+                redirectUrl = baseAdminPath + "?sectionId=" + sectionId;
                 int capacity = parseInt(req.getParameter("seatCapacity"), "Seat capacity");
                 int enrolled = parseInt(req.getParameter("enrolledCount"), "Enrolled count");
                 int openSeats = parseInt(req.getParameter("openSeats"), "Open seats");
@@ -143,7 +144,7 @@ public class AdminSectionsServlet extends HttpServlet {
 
             } else if ("updateSnapshot".equals(action)) {
                 int sectionId = parseInt(req.getParameter("sectionId"), "Section");
-                redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
+                redirectUrl = baseAdminPath + "?sectionId=" + sectionId;
                 String capturedAt = req.getParameter("capturedAt");
                 int capacity = parseInt(req.getParameter("seatCapacity"), "Seat capacity");
                 int enrolled = parseInt(req.getParameter("enrolledCount"), "Enrolled count");
@@ -155,7 +156,7 @@ public class AdminSectionsServlet extends HttpServlet {
 
             } else if ("deleteSnapshot".equals(action)) {
                 int sectionId = parseInt(req.getParameter("sectionId"), "Section");
-                redirectUrl = req.getContextPath() + "/admin/sections?sectionId=" + sectionId;
+                redirectUrl = baseAdminPath + "?sectionId=" + sectionId;
                 String capturedAt = req.getParameter("capturedAt");
 
                 service.deleteSnapshot(sectionId, capturedAt);
