@@ -379,10 +379,15 @@ INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, req
   (3, 2,  2, 'Major'),
   (3, 16, 2, 'Support'),
   (3, 3,  3, 'Major'),
-  (3, 6,  4, 'Major'),
+  (3, 6,  3, 'Major'),
   (3, 20, 3, 'Support'),
+  (3, 33, 4, 'Major'),
   (3, 8,  4, 'Major'),
+  (3, 18, 4, 'Support'),
   (3, 7,  5, 'Major'),
+  (3, 35, 5, 'Support'),
+  (3, 9,  6, 'Major'),
+  (3, 34, 6, 'Support'),
   (3, 5,  6, 'Major'),
   (3, 11, 7, 'Major'),
   (3, 12, 7, 'Major'),
@@ -458,9 +463,9 @@ INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, req
   (9, 46, 4, 'Support'),
   -- Biological Science, BS, 2025
   (10, 22, 1, 'Support'),
-  (10, 35, 1, 'Major'),
   (10, 15, 2, 'Support'),
-  (10, 37, 2, 'Support');
+  (10, 37, 2, 'Support'),
+  (10, 35, 3, 'Major');
 
 INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES
   (1,  '1A'), (1,  '1B'), (1,  '1C'), (1,  '2'), (1,  '3A'), (1,  '3B'), (1,  '4'),
