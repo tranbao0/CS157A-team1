@@ -190,7 +190,6 @@ class TranscriptServiceTest {
 
 	private List<String> completedWarnings() throws SQLException {
 		List<PlanTerm> terms = new PlanService().summarize(studentId);
-		service.addCompletedWarnings(studentId, terms);
 		List<String> texts = new ArrayList<>();
 		for (PlanTerm term : terms) {
 			for (PlanWarning warning : term.getWarnings()) {

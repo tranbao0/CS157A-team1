@@ -2,11 +2,8 @@ package com.coursecraft.web;
 
 import java.io.IOException;
 import java.sql.SQLException;
-import java.util.List;
 
-import com.coursecraft.model.PlanTerm;
 import com.coursecraft.service.PlanService;
-import com.coursecraft.service.TranscriptService;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,9 +33,7 @@ public final class PlanPage {
 		int studentId = (Integer) request.getSession().getAttribute("studentId");
 
 		try {
-			List<PlanTerm> terms = new PlanService().summarize(studentId);
-			new TranscriptService().addCompletedWarnings(studentId, terms);
-			request.setAttribute("planTerms", terms);
+			request.setAttribute("planTerms", new PlanService().summarize(studentId));
 		} catch (SQLException e) {
 			throw new ServletException("Could not load plan.", e);
 		}

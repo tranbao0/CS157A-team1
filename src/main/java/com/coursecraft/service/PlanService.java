@@ -277,6 +277,7 @@ public class PlanService {
 			// saved course a later Completed tick closed (ENGL 1B after passing ENGL 2) gets a warning in its term
 			CourseExclusions exclusions = new CourseExclusionDao().load(connection);
 			Set<Integer> passedIds = new CompletedDao().findPassedIds(connection, studentId);
+			Set<Integer> passedEntryIds = new PlanEntryDao().findUpcomingPassedIds(connection, studentId);
 
 			// saved course whose prerequisites or UD GE rule no longer hold, like CMPE 195A after removing
 			// student's only Area 3B course, gets same check plan add runs
@@ -289,6 +290,7 @@ public class PlanService {
 			Integer gradTermId = new StudentDao().findProfile(connection, studentId).getGradTermId();
 			for (PlanTerm term : terms) {
 				addWarnings(studentId, term, courses);
+				addCompletedWarning(studentId, term, passedEntryIds);
 				addClosedWarning(studentId, term, exclusions, passedIds);
 				// closed saved row (ENGL 1B after passing ENGL 2) gives later courses no credit, so they show as missing
 				addMissingWarning(studentId, term, exclusions.withoutClosed(courses, passedIds, 0), groups, placements,
@@ -302,13 +304,32 @@ public class PlanService {
 	}
 
 	/*
+	   Warns about saved courses in term that student already passed, like COMM 20 saved for Winter 2027 and then
+	   marked by a transcript upload. passedEntryIds has only upcoming sessions. Rows stay until student removes them.
+	 */
+	private void addCompletedWarning(int studentId, PlanTerm term, Set<Integer> passedEntryIds) {
+		List<String> sentences = new ArrayList<>();
+		for (PlannedCourse course : term.getCourses()) {
+			if (passedEntryIds.contains(course.getPlanEntryId())) {
+				sentences.add(course.getCode() + " is already on your completed list. Remove " + course.getCode()
+						+ " from your plan.");
+			}
+		}
+		if (!sentences.isEmpty()) {
+			// kind "closed" gives same look as "Not open to you"
+			term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-completed", "closed",
+					"Already completed", String.join(" ", sentences)));
+		}
+	}
+
+	/*
 	   Warns about saved courses in term that a passed course closes, like ENGL 1B after ENGL 2 was marked Completed.
 	   Plan add refuses these, but a course saved earlier stays until student removes it.
 	 */
 	private void addClosedWarning(int studentId, PlanTerm term, CourseExclusions exclusions, Set<Integer> passedIds) {
 		List<String> sentences = new ArrayList<>();
 		for (PlannedCourse course : term.getCourses()) {
-			// course already passed stays in plan with Completed tick, nothing left to warn about
+			// addCompletedWarning already covers passed courses
 			if (passedIds.contains(course.getCourseId())) {
 				continue;
 			}

@@ -12,14 +12,10 @@ import java.util.Set;
 import com.coursecraft.dao.CompletedDao;
 import com.coursecraft.dao.CourseDao;
 import com.coursecraft.dao.PlacementDao;
-import com.coursecraft.dao.PlanEntryDao;
 import com.coursecraft.dao.RoadmapDao;
 import com.coursecraft.dao.StudentDao;
 import com.coursecraft.model.GeArea;
 import com.coursecraft.model.Major;
-import com.coursecraft.model.PlanTerm;
-import com.coursecraft.model.PlanWarning;
-import com.coursecraft.model.PlannedCourse;
 import com.coursecraft.model.TranscriptCourse;
 import com.coursecraft.model.TranscriptGroup;
 import com.coursecraft.util.Db;
@@ -154,31 +150,6 @@ public class TranscriptService {
 		String code = course.getCode();
 		String haystack = (code + " " + code.replace(" ", "") + " " + course.getTitle()).toLowerCase(Locale.ROOT);
 		return haystack.contains(needle);
-	}
-
-	/*
-	 * Warns on My plan about courses in upcoming terms that student already passed, like COMM 20 saved for
-	 * Winter 2027 and then marked by a transcript upload. Rows stay until student removes them.
-	 */
-	public void addCompletedWarnings(int studentId, List<PlanTerm> terms) throws SQLException {
-		Set<Integer> passedEntryIds;
-		try (Connection connection = Db.getConnection()) {
-			passedEntryIds = new PlanEntryDao().findUpcomingPassedIds(connection, studentId);
-		}
-		for (PlanTerm term : terms) {
-			List<String> sentences = new ArrayList<>();
-			for (PlannedCourse course : term.getCourses()) {
-				if (passedEntryIds.contains(course.getPlanEntryId())) {
-					sentences.add(course.getCode() + " is already on your completed list. Remove " + course.getCode()
-							+ " from your plan.");
-				}
-			}
-			if (!sentences.isEmpty()) {
-				// kind "closed" gives same look as "Not open to you"
-				term.addWarning(new PlanWarning(studentId + "-" + term.getTermId() + "-completed", "closed",
-						"Already completed", String.join(" ", sentences)));
-			}
-		}
 	}
 
 	/*
