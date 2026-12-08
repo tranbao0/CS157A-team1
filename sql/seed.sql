@@ -386,6 +386,7 @@ INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, req
   (3, 5,  6, 'Major'),
   (3, 11, 7, 'Major'),
   (3, 12, 7, 'Major'),
+  (3, 13, 7, 'Major'),
   (3, 10, 8, 'Major'),
   -- Software Engineering, BS, 2025 (SJSU 2025-2026 roadmap)
   -- Required courses only; technical electives live in elective_groups / elective_slots
@@ -500,7 +501,9 @@ INSERT INTO elective_groups (group_id, roadmap_id, name, min_units, min_courses)
   (2, 2, 'Math/Stats Elective', NULL, 1),
   (3, 4, 'Technical Electives', NULL, 2),
   (4, 1, 'Major Electives', 17.0, NULL),
-  (5, 1, 'Math/Stats Elective', NULL, 1);
+  (5, 1, 'Math/Stats Elective', NULL, 1),
+  (6, 3, 'Major Electives', 17.0, NULL),
+  (7, 3, 'Math/Stats Elective', NULL, 1);
 
 INSERT INTO elective_group_courses (group_id, course_id) VALUES
   -- CS 2025: 17-unit Major Electives pool (includes MATH 142)
@@ -511,7 +514,10 @@ INSERT INTO elective_group_courses (group_id, course_id) VALUES
   (3, 9), (3, 55), (3, 58), (3, 64),
   -- CS 2024: 17-unit Major Electives pool + Math/Stats subset
   (4, 11), (4, 17), (4, 29), (4, 30), (4, 36), (4, 55), (4, 56), (4, 57), (4, 58), (4, 64),
-  (5, 17), (5, 29), (5, 36);
+  (5, 17), (5, 29), (5, 36),
+  -- CS 2026: 17-unit Major Electives pool + Math/Stats subset
+  (6, 17), (6, 29), (6, 30), (6, 36), (6, 55), (6, 56), (6, 57), (6, 58), (6, 64),
+  (7, 17), (7, 29), (7, 36);
 
 INSERT INTO elective_slots (slot_id, group_id, suggested_term_position, units) VALUES
   -- CS 2025 Major Electives slots (3 + 3 + 3 + 3 + 3 + 2 = 17.0 units)
@@ -530,7 +536,14 @@ INSERT INTO elective_slots (slot_id, group_id, suggested_term_position, units) V
   (11, 4, 6, 3.0),
   (12, 4, 7, 3.0),
   (13, 4, 8, 3.0),
-  (14, 4, 8, 2.0);
+  (14, 4, 8, 2.0),
+  -- CS 2026 Major Electives slots (3 + 3 + 3 + 3 + 3 + 2 = 17.0 units)
+  (15, 6, 4, 3.0),
+  (16, 6, 5, 3.0),
+  (17, 6, 6, 3.0),
+  (18, 6, 7, 3.0),
+  (19, 6, 8, 3.0),
+  (20, 6, 8, 2.0);
 
 -- SJSU gives each new student one math and one writing category, both use same four levels.
 INSERT INTO placement_categories (code, kind, name) VALUES
