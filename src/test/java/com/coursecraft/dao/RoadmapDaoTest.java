@@ -112,7 +112,7 @@ class RoadmapDaoTest {
 
 	@Test
 	void noCatalogYearPicksNewestCompleteYear() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, null));
+		assertEquals(roadmap(CS, 2026), pick(CS, null));
 		assertEquals(roadmap(SE, 2025), pick(SE, null));
 	}
 
@@ -123,13 +123,13 @@ class RoadmapDaoTest {
 
 	@Test
 	void givenIncompleteYearPicksNewestCompleteYearBeforeIt() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, 2026));
-		assertEquals(roadmap(CS, 2025), pick(CS, 2030));
+		assertEquals(roadmap(CS, 2026), pick(CS, 2027));
+		assertEquals(roadmap(CS, 2026), pick(CS, 2030));
 	}
 
 	@Test
 	void givenYearWithNoCompleteYearBeforeItPicksClosestCompleteYearAfter() throws SQLException {
-		assertEquals(roadmap(CS, 2025), pick(CS, 2024));
+		assertEquals(roadmap(CS, 2024), pick(CS, 2023));
 	}
 
 	@Test

@@ -59,7 +59,7 @@ class TranscriptServiceTest {
 		assertEquals("Computer Science, BS", newMajor);
 		assertEquals(Set.of(CS_157A, ENGL_1B), passed());
 		assertEquals(CS, major().getMajorId());
-		assertEquals(2025, catalogYear());
+		assertEquals(2026, catalogYear());
 	}
 
 	@Test

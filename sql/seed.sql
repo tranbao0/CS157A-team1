@@ -357,15 +357,42 @@ INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, req
   (2, 12, 7, 'Major'),
   (2, 13, 7, 'Major'),
   (2, 10, 8, 'Major'),
-  -- Computer Science, BS, 2024
+  -- Computer Science, BS, 2024 (avoid courses in elective group 4: 11, 17, 29, 30, 36, 55-58, 64)
   (1, 1,  1, 'Major'),
+  (1, 15, 1, 'Support'),
+  (1, 19, 1, 'Support'),
   (1, 2,  2, 'Major'),
+  (1, 16, 2, 'Support'),
+  (1, 3,  3, 'Major'),
   (1, 6,  4, 'Major'),
+  (1, 20, 3, 'Support'),
   (1, 8,  4, 'Major'),
+  (1, 7,  5, 'Major'),
+  (1, 5,  6, 'Major'),
+  (1, 12, 7, 'Major'),
+  (1, 13, 7, 'Major'),
+  (1, 10, 8, 'Major'),
   -- Computer Science, BS, 2026
   (3, 1,  1, 'Major'),
+  (3, 15, 1, 'Support'),
+  (3, 19, 1, 'Support'),
   (3, 2,  2, 'Major'),
-  (3, 6,  4, 'Major'),
+  (3, 16, 2, 'Support'),
+  (3, 3,  3, 'Major'),
+  (3, 6,  3, 'Major'),
+  (3, 20, 3, 'Support'),
+  (3, 33, 4, 'Major'),
+  (3, 8,  4, 'Major'),
+  (3, 18, 4, 'Support'),
+  (3, 7,  5, 'Major'),
+  (3, 35, 5, 'Support'),
+  (3, 9,  6, 'Major'),
+  (3, 34, 6, 'Support'),
+  (3, 5,  6, 'Major'),
+  (3, 11, 7, 'Major'),
+  (3, 12, 7, 'Major'),
+  (3, 13, 7, 'Major'),
+  (3, 10, 8, 'Major'),
   -- Software Engineering, BS, 2025 (SJSU 2025-2026 roadmap)
   -- Required courses only; technical electives live in elective_groups / elective_slots
   (4, 1,  1, 'Major'),
@@ -403,23 +430,56 @@ INSERT INTO requires_course (roadmap_id, course_id, suggested_term_position, req
   -- Data Science, BS, 2025
   (6, 1,  1, 'Major'),
   (6, 15, 1, 'Support'),
+  (6, 2,  2, 'Major'),
   (6, 16, 2, 'Support'),
+  (6, 19, 2, 'Support'),
+  (6, 6,  3, 'Major'),
+  (6, 17, 3, 'Support'),
   (6, 18, 3, 'Support'),
+  (6, 8,  4, 'Major'),
   (6, 29, 4, 'Major'),
+  (6, 56, 4, 'Support'),
   (6, 11, 5, 'Major'),
+  (6, 5,  6, 'Major'),
+  (6, 57, 6, 'Major'),
+  (6, 34, 6, 'Support'),
   -- Applied Mathematics, BS, 2025
+  (7, 1,  1, 'Support'),
   (7, 15, 1, 'Major'),
   (7, 16, 2, 'Major'),
+  (7, 19, 2, 'Major'),
   (7, 17, 3, 'Major'),
   (7, 18, 3, 'Major'),
-  (7, 19, 2, 'Major'),
+  (7, 46, 4, 'Major'),
+  (7, 36, 5, 'Major'),
+  (7, 29, 5, 'Major'),
   -- Physics, BS, 2025
+  (9, 1,  1, 'Support'),
   (9, 15, 1, 'Support'),
   (9, 16, 2, 'Support'),
   (9, 20, 2, 'Major'),
-  (9, 21, 3, 'Major');
+  (9, 17, 3, 'Support'),
+  (9, 21, 3, 'Major'),
+  (9, 46, 4, 'Support'),
+  -- Biological Science, BS, 2025
+  (10, 22, 1, 'Support'),
+  (10, 15, 2, 'Support'),
+  (10, 37, 2, 'Support'),
+  (10, 35, 3, 'Major');
 
 INSERT INTO requires_ge_area (roadmap_id, ge_area_code) VALUES
+  (1,  '1A'), (1,  '1B'), (1,  '1C'), (1,  '2'), (1,  '3A'), (1,  '3B'), (1,  '4'),
+  (1,  '5A'), (1,  '5B'), (1,  '5C'), (1,  '6'), (1,  'UD2/5'), (1,  'UD3'), (1,  'UD4'),
+  (3,  '1A'), (3,  '1B'), (3,  '1C'), (3,  '2'), (3,  '3A'), (3,  '3B'), (3,  '4'),
+  (3,  '5A'), (3,  '5B'), (3,  '5C'), (3,  '6'), (3,  'UD2/5'), (3,  'UD3'), (3,  'UD4'),
+  (6,  '1A'), (6,  '1B'), (6,  '1C'), (6,  '2'), (6,  '3A'), (6,  '3B'), (6,  '4'),
+  (6,  '5A'), (6,  '5B'), (6,  '5C'), (6,  '6'), (6,  'UD2/5'), (6,  'UD3'), (6,  'UD4'),
+  (7,  '1A'), (7,  '1B'), (7,  '1C'), (7,  '2'), (7,  '3A'), (7,  '3B'), (7,  '4'),
+  (7,  '5A'), (7,  '5B'), (7,  '5C'), (7,  '6'), (7,  'UD2/5'), (7,  'UD3'), (7,  'UD4'),
+  (9,  '1A'), (9,  '1B'), (9,  '1C'), (9,  '2'), (9,  '3A'), (9,  '3B'), (9,  '4'),
+  (9,  '5A'), (9,  '5B'), (9,  '5C'), (9,  '6'), (9,  'UD2/5'), (9,  'UD3'), (9,  'UD4'),
+  (10, '1A'), (10, '1B'), (10, '1C'), (10, '2'), (10, '3A'), (10, '3B'), (10, '4'),
+  (10, '5A'), (10, '5B'), (10, '5C'), (10, '6'), (10, 'UD2/5'), (10, 'UD3'), (10, 'UD4'),
   (2, '1A'), (2, '1B'), (2, '1C'), (2, '2'), (2, '3A'), (2, '3B'), (2, '4'),
   (2, '5A'), (2, '5B'), (2, '5C'), (2, '6'), (2, 'UD2/5'), (2, 'UD3'), (2, 'UD4'),
   (4, '1A'), (4, '1C'), (4, '2'), (4, '3A'), (4, '3B'), (4, '4'), (4, '5A'),
@@ -446,7 +506,9 @@ INSERT INTO elective_groups (group_id, roadmap_id, name, min_units, min_courses)
   (2, 2, 'Math/Stats Elective', NULL, 1),
   (3, 4, 'Technical Electives', NULL, 2),
   (4, 1, 'Major Electives', 17.0, NULL),
-  (5, 1, 'Math/Stats Elective', NULL, 1);
+  (5, 1, 'Math/Stats Elective', NULL, 1),
+  (6, 3, 'Major Electives', 17.0, NULL),
+  (7, 3, 'Math/Stats Elective', NULL, 1);
 
 INSERT INTO elective_group_courses (group_id, course_id) VALUES
   -- CS 2025: 17-unit Major Electives pool (includes MATH 142)
@@ -457,7 +519,10 @@ INSERT INTO elective_group_courses (group_id, course_id) VALUES
   (3, 9), (3, 55), (3, 58), (3, 64),
   -- CS 2024: 17-unit Major Electives pool + Math/Stats subset
   (4, 11), (4, 17), (4, 29), (4, 30), (4, 36), (4, 55), (4, 56), (4, 57), (4, 58), (4, 64),
-  (5, 17), (5, 29), (5, 36);
+  (5, 17), (5, 29), (5, 36),
+  -- CS 2026: 17-unit Major Electives pool + Math/Stats subset
+  (6, 17), (6, 29), (6, 30), (6, 36), (6, 55), (6, 56), (6, 57), (6, 58), (6, 64),
+  (7, 17), (7, 29), (7, 36);
 
 INSERT INTO elective_slots (slot_id, group_id, suggested_term_position, units) VALUES
   -- CS 2025 Major Electives slots (3 + 3 + 3 + 3 + 3 + 2 = 17.0 units)
@@ -476,7 +541,14 @@ INSERT INTO elective_slots (slot_id, group_id, suggested_term_position, units) V
   (11, 4, 6, 3.0),
   (12, 4, 7, 3.0),
   (13, 4, 8, 3.0),
-  (14, 4, 8, 2.0);
+  (14, 4, 8, 2.0),
+  -- CS 2026 Major Electives slots (3 + 3 + 3 + 3 + 3 + 2 = 17.0 units)
+  (15, 6, 4, 3.0),
+  (16, 6, 5, 3.0),
+  (17, 6, 6, 3.0),
+  (18, 6, 7, 3.0),
+  (19, 6, 8, 3.0),
+  (20, 6, 8, 2.0);
 
 -- SJSU gives each new student one math and one writing category, both use same four levels.
 INSERT INTO placement_categories (code, kind, name) VALUES
