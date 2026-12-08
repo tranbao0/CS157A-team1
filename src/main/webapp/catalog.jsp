@@ -1,10 +1,11 @@
 <%@ page import="com.coursecraft.service.PlanAvailability" %>
 <%@ page import="com.coursecraft.model.TranscriptCourse" %>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.sql.Connection, java.sql.PreparedStatement, java.sql.ResultSet, java.sql.SQLException" %>
+<%@ page import="java.sql.Connection, java.sql.SQLException" %>
 <%@ page import="java.net.URLEncoder, java.nio.charset.StandardCharsets" %>
 <%@ page import="java.util.ArrayList, java.util.List" %>
 <%@ page import="com.coursecraft.util.Db" %>
+<%@ page import="com.coursecraft.dao.CatalogSearch" %>
 <%@ page import="com.coursecraft.dao.TermDao" %>
 <%@ page import="com.coursecraft.model.Term" %>
 <%@ page import="com.coursecraft.service.TranscriptService" %>
@@ -121,76 +122,13 @@
 	// completedCourses.tag reads this one, its links sit in Completed courses tab, so Back opens that tab
 	request.setAttribute("courseParams", courseParams + "&rail=completed");
 
-	// Filters are fixed text. User input is bound, never concatenated.
-	StringBuilder sql = new StringBuilder(
-		"SELECT c.course_id, s.section_id, s.session_id, s.class_number, c.subject, c.course_number, s.section_code, "
-		+ "       c.title, c.units, s.mode_of_instruction, s.type, "
-		+ "       (SELECT e.open_seats FROM enrollment_snapshots e "
-		+ "        WHERE e.section_id = s.section_id "
-		+ "        ORDER BY e.captured_at DESC LIMIT 1) AS open_seats, "
-		+ "       (SELECT b.risk_level FROM bottleneck_scores b "
-		+ "        WHERE b.course_id = c.course_id AND b.term_id = se.term_id "
-		+ "          AND EXISTS (SELECT 1 FROM sections s2 "
-		+ "                      JOIN sessions se2 ON se2.session_id = s2.session_id "
-		+ "                      JOIN enrollment_snapshots es2 ON es2.section_id = s2.section_id "
-		+ "                      WHERE s2.course_id = b.course_id "
-		+ "                        AND se2.term_id = b.term_id "
-		+ "                        AND s2.status = 'Active') "
-		+ "        ORDER BY b.computed_at DESC, b.score_id DESC LIMIT 1) AS risk_level "
-		+ "FROM courses c "
-		+ "JOIN sections s ON c.course_id = s.course_id "
-		+ "JOIN sessions se ON se.session_id = s.session_id "
-		+ "WHERE se.term_id = ? AND se.end_date >= CURDATE() AND s.status = 'Active'");
-
-	// Parameters include the numeric term ID and the search text.
-	List<Object> params = new ArrayList<>();
-	params.add(termId);
-
-	if (!query.isEmpty()) {
-		sql.append(" AND (CONCAT(c.subject, ' ', c.course_number) LIKE ?"
-				+ " OR c.title LIKE ?)");
-		String like = "%" + query + "%";
-		params.add(like);
-		params.add(like);
-	}
-
-	if (openOnly) {
-		sql.append(" HAVING open_seats > 0");
-	}
-
-	sql.append(" ORDER BY c.subject, CAST(c.course_number AS UNSIGNED), c.course_number, s.section_code");
-%>
-<%
 	// runs before HTML, site header shows row count
 	List<String[]> rows = new ArrayList<>();
 
 	if (termId != 0) {
 		// Closes on failure too.
-		try (Connection connection = Db.getConnection();
-				PreparedStatement statement = connection.prepareStatement(sql.toString())) {
-
-			for (int i = 0; i < params.size(); i++) {
-				statement.setObject(i + 1, params.get(i));
-			}
-
-			try (ResultSet result = statement.executeQuery()) {
-				while (result.next()) {
-					rows.add(new String[] {
-						result.getString("subject") + " " + result.getString("course_number"),
-						result.getString("section_code"),
-						String.valueOf(result.getInt("class_number")),
-						result.getString("title"),
-						String.valueOf(result.getDouble("units")),
-						result.getString("mode_of_instruction"),
-						result.getString("type"),
-						result.getString("open_seats"), // null if no snapshot yet
-						String.valueOf(result.getInt("course_id")),
-						String.valueOf(result.getInt("section_id")),
-						result.getString("risk_level"), // null if course is not scored
-						String.valueOf(result.getInt("session_id")) // + Plan button sends this with course_id
-					});
-				}
-			}
+		try (Connection connection = Db.getConnection()) {
+			rows = new CatalogSearch().findSections(connection, termId, query, openOnly);
 		} catch (SQLException e) {
 			getServletContext().log("Catalog query failed", e);
 			if (loadError == null) {
@@ -264,7 +202,7 @@
 			<form id="catalog-search" class="search-form" role="search" method="get" action="<%= context %>/catalog.jsp">
 				<label class="visually-hidden" for="q">Search courses</label>
 				<input class="search-input" id="q" name="q" type="search"
-				       placeholder="Search course or title"
+				       placeholder="Search course, title, or GE area"
 				       value="<%= esc(query) %>">
 				<input type="hidden" id="catalog-search-term" data-catalog-sync="value disabled" name="term" value="<%= termId %>"<% if (termId == 0) { %> disabled<% } %>>
 				<input type="hidden" id="catalog-search-open" data-catalog-sync="value disabled" name="open" value="1"<% if (!openOnly) { %> disabled<% } %>>
