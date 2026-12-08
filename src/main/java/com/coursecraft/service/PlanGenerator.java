@@ -153,38 +153,51 @@ public class PlanGenerator {
 		}
 		saved = withoutClosedCredit(saved, exclusions, passedIds);
 		pending.sort(new RoadmapOrder());
-		int earliest = earliestPosition(pending);
 		Map<Integer, Double> savedUnits = new HashMap<>();
 		for (PlannedCourse course : saved) {
 			double units = savedUnits.getOrDefault(course.getTermId(), 0.0);
 			savedUnits.put(course.getTermId(), units + course.getUnits());
 		}
-		Placement result = new Placement(pending, earliest, sessions, saved, groups, placements, udRule, List.of());
-		List<RoadmapCourse> roots = new ArrayList<>();
-		for (RoadmapCourse course : pending) {
-			int position = course.getSuggestedTerm();
-			if (position > 0 && position - earliest < sessions.size()) {
-				roots.add(course);
-			}
-		}
-		List<RoadmapCourse> candidates = reachableCourses(courses, roots, saved, groups, placements, catalog);
-		List<RoadmapCourse> kept = List.of();
-		if (candidates.size() <= SUGGESTION_LIMIT && !candidates.isEmpty()) {
-			for (List<RoadmapCourse> chosen : courseSets(candidates)) {
-				if (chosen.isEmpty()) {
-					continue;
+		Map<Integer, Integer> slots = roadmapSlots(pending);
+		GeneratedPlan attempt = new GeneratedPlan();
+		Placement result = placeAll(attempt, slots, pending, courses, sessions, saved, groups, placements, udRule,
+				catalog, risks, geAreas, otherMajorCourseIds, sequences, exclusions);
+		/*
+		   When term before last roadmap term has no roadmap or saved course (earlier course blocked, or course
+		   moved for risk), every later roadmap term moves one term earlier and placement runs again.
+		   Same term closes again while it stays first empty term, so two or more empty terms in row close too.
+		 */
+		List<Integer> empty = emptyTerms(result, saved, sessions);
+		while (!empty.isEmpty()) {
+			Map<Integer, Integer> closed = slots;
+			GeneratedPlan nextAttempt = null;
+			Placement next = null;
+			List<Integer> nextEmpty = empty;
+			boolean closing = true;
+			while (closing) {
+				Map<Integer, Integer> further = closeTerm(closed, empty.get(0));
+				if (further.equals(closed)) {
+					closing = false;
+				} else {
+					closed = further;
+					nextAttempt = new GeneratedPlan();
+					next = placeAll(nextAttempt, closed, pending, courses, sessions, saved, groups, placements,
+							udRule, catalog, risks, geAreas, otherMajorCourseIds, sequences, exclusions);
+					nextEmpty = emptyTerms(next, saved, sessions);
+					if (nextEmpty.isEmpty() || !nextEmpty.get(0).equals(empty.get(0))) {
+						closing = false;
+					}
 				}
-				Placement run = new Placement(pending, earliest, sessions, saved, groups, placements, udRule, chosen);
-				if (isLegal(run, chosen, saved.size(), groups, placements)
-						&& isBetter(run, chosen, result, kept, risks)) {
-					result = run;
-					kept = chosen;
-				}
 			}
+			if (next == null || !isBetterPlan(next, nextAttempt, nextEmpty, result, attempt, empty)) {
+				break;
+			}
+			slots = closed;
+			attempt = nextAttempt;
+			result = next;
+			empty = nextEmpty;
 		}
-		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
-		finishPlacement(plan, result, earliest, saved.size(), geAreas, sessions, groups, placements, udRule, catalog, risks,
-				otherMajorCourseIds, sequences, exclusions);
+		plan.getUnplaced().addAll(attempt.getUnplaced());
 		Comparator<ProposedEntry> displayOrder = new ProposedEntryOrder();
 		for (Map.Entry<Integer, List<ProposedEntry>> group : result.entries.entrySet()) {
 			SessionInfo session = sessions.get(group.getKey());
@@ -201,7 +214,42 @@ public class PlanGenerator {
 		return plan;
 	}
 
-	private static void finishPlacement(GeneratedPlan plan, Placement result, int earliest, int savedCount,
+	// runs roadmap pass, Suggested course search, risk moves and GE picks, adding unplaced courses to plan
+	private static Placement placeAll(GeneratedPlan plan, Map<Integer, Integer> slots, List<RoadmapCourse> pending,
+			List<RoadmapCourse> courses, List<SessionInfo> sessions, List<PlannedCourse> saved,
+			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule,
+			Map<Integer, TranscriptCourse> catalog, Map<Integer, String> risks, List<RoadmapGeStatus> geAreas,
+			Set<Integer> otherMajorCourseIds, List<GeSequence> sequences, CourseExclusions exclusions) {
+		Placement result = new Placement(pending, slots, sessions, saved, groups, placements, udRule, List.of());
+		List<RoadmapCourse> roots = new ArrayList<>();
+		for (RoadmapCourse course : pending) {
+			if (course.getSuggestedTerm() > 0 && slots.get(course.getSuggestedTerm()) < sessions.size()) {
+				roots.add(course);
+			}
+		}
+		List<RoadmapCourse> candidates = reachableCourses(courses, roots, saved, groups, placements, catalog);
+		List<RoadmapCourse> kept = List.of();
+		if (candidates.size() <= SUGGESTION_LIMIT && !candidates.isEmpty()) {
+			for (List<RoadmapCourse> chosen : courseSets(candidates)) {
+				if (chosen.isEmpty()) {
+					continue;
+				}
+				Placement run = new Placement(pending, slots, sessions, saved, groups, placements, udRule, chosen);
+				if (isLegal(run, chosen, saved.size(), groups, placements)
+						&& isBetter(run, chosen, result, kept, risks)) {
+					result = run;
+					kept = chosen;
+				}
+			}
+		}
+		moveHighRiskEarlier(result, sessions, saved.size(), kept, groups, placements, udRule, risks);
+		finishPlacement(plan, result, slots, saved.size(), geAreas, sessions, groups, placements, udRule, catalog,
+				risks, otherMajorCourseIds, sequences, exclusions);
+		return result;
+	}
+
+	private static void finishPlacement(GeneratedPlan plan, Placement result, Map<Integer, Integer> slots,
+			int savedCount,
 			List<RoadmapGeStatus> geAreas, List<SessionInfo> sessions, List<PrerequisiteGroup> groups,
 			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule, Map<Integer, TranscriptCourse> catalog,
 			Map<Integer, String> risks, Set<Integer> otherMajorCourseIds, List<GeSequence> sequences,
@@ -257,7 +305,7 @@ public class PlanGenerator {
 			do {
 				waitingCount = result.pending.size();
 				for (RoadmapCourse course : new ArrayList<>(result.pending)) {
-					int index = findRequiredTerm(course, result, earliest, savedCount, picks, firstPickTerm,
+					int index = findRequiredTerm(course, result, slots, savedCount, picks, firstPickTerm,
 							sessions, groups, placements, udRule);
 					if (index < sessions.size()) {
 						placeRoadmapCourse(course, index, result.pending, sessions, result.planned, result.entries, false);
@@ -279,7 +327,7 @@ public class PlanGenerator {
 			String reason = course.getCode() + " has no term available yet.";
 			if (course.getSuggestedTerm() <= 0) {
 				reason = "Roadmap gives " + course.getCode() + " no term.";
-			} else if (course.getSuggestedTerm() - earliest < sessions.size()) {
+			} else if (slots.get(course.getSuggestedTerm()) < sessions.size()) {
 				reason = finalUnplacedReason(course.getCourseId(), sessions.get(sessions.size() - 1),
 						groups, result.planned, placements, udRule);
 			}
@@ -317,7 +365,8 @@ public class PlanGenerator {
 		}
 	}
 
-	private static int findRequiredTerm(RoadmapCourse course, Placement result, int earliest, int savedCount,
+	private static int findRequiredTerm(RoadmapCourse course, Placement result, Map<Integer, Integer> slots,
+			int savedCount,
 			TreeMap<String, PlannedCourse> picks, Map<String, Integer> firstPickTerm, List<SessionInfo> sessions,
 			List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements, UpperDivisionGeRule udRule) {
 		int position = course.getSuggestedTerm();
@@ -325,7 +374,7 @@ public class PlanGenerator {
 			return sessions.size();
 		}
 		double units = Double.parseDouble(course.getUnits());
-		for (int index = Math.max(0, position - earliest); index < sessions.size(); index++) {
+		for (int index = slots.get(position); index < sessions.size(); index++) {
 			SessionInfo term = sessions.get(index);
 			if (!missingPrerequisites(course.getCourseId(), term.getTermOrder(), groups, result.planned, placements,
 					udRule).isEmpty()) {
@@ -586,14 +635,15 @@ public class PlanGenerator {
 		return true;
 	}
 
-	private static void placeRoadmap(List<RoadmapCourse> pending, int earliest, List<SessionInfo> sessions,
-			List<PlannedCourse> planned, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
-			UpperDivisionGeRule udRule, Map<Integer, List<ProposedEntry>> entriesByTerm, List<RoadmapCourse> chosen) {
+	private static void placeRoadmap(List<RoadmapCourse> pending, Map<Integer, Integer> slots,
+			List<SessionInfo> sessions, List<PlannedCourse> planned, List<PrerequisiteGroup> groups,
+			Map<Integer, List<String>> placements, UpperDivisionGeRule udRule,
+			Map<Integer, List<ProposedEntry>> entriesByTerm, List<RoadmapCourse> chosen) {
 		while (!pending.isEmpty()) {
 			RoadmapCourse next = null;
 			int index = sessions.size();
 			for (RoadmapCourse course : pending) {
-				int target = findTerm(course, earliest, sessions, planned, groups, placements, udRule);
+				int target = findTerm(course, slots, sessions, planned, groups, placements, udRule);
 				if (target == sessions.size()) {
 					continue;
 				}
@@ -750,30 +800,122 @@ public class PlanGenerator {
 		return highest;
 	}
 
-	private static int earliestPosition(List<RoadmapCourse> pending) {
+	// maps roadmap term to open term index, counting only roadmap terms that still have missing course
+	static Map<Integer, Integer> roadmapSlots(List<RoadmapCourse> pending) {
+		Set<Integer> positions = new HashSet<>();
 		for (RoadmapCourse course : pending) {
-			int position = course.getSuggestedTerm();
-			if (position > 0) {
-				return position;
+			if (course.getSuggestedTerm() > 0) {
+				positions.add(course.getSuggestedTerm());
 			}
 		}
-		return Integer.MAX_VALUE;
+		Map<Integer, Integer> slots = new HashMap<>();
+		for (int position : positions) {
+			int earlier = 0;
+			for (int other : positions) {
+				if (other < position) {
+					earlier++;
+				}
+			}
+			slots.put(position, earlier);
+		}
+		return slots;
+	}
+
+	// Suggested course has no roadmap term of its own, so it may start in first open term
+	private static int slotOf(RoadmapCourse course, Map<Integer, Integer> slots) {
+		Integer slot = slots.get(course.getSuggestedTerm());
+		if (slot == null) {
+			return 0;
+		}
+		return slot;
+	}
+
+	// copies slots with every roadmap term after empty term moved one term earlier
+	private static Map<Integer, Integer> closeTerm(Map<Integer, Integer> slots, int empty) {
+		Map<Integer, Integer> closed = new HashMap<>();
+		for (Map.Entry<Integer, Integer> slot : slots.entrySet()) {
+			if (slot.getValue() > empty) {
+				closed.put(slot.getKey(), slot.getValue() - 1);
+			} else {
+				closed.put(slot.getKey(), slot.getValue());
+			}
+		}
+		return closed;
+	}
+
+	/*
+	   Lists terms before last roadmap term with neither roadmap course nor saved course.
+	   GE picks only fill room left over, so term holding just GE picks still counts as empty.
+	 */
+	private static List<Integer> emptyTerms(Placement result, List<PlannedCourse> saved, List<SessionInfo> sessions) {
+		Set<Integer> roadmapIds = new HashSet<>();
+		for (RoadmapCourse course : result.roadmap) {
+			roadmapIds.add(course.getCourseId());
+		}
+		Set<Integer> usedTerms = new HashSet<>();
+		int last = -1;
+		for (Map.Entry<Integer, List<ProposedEntry>> term : result.entries.entrySet()) {
+			for (ProposedEntry entry : term.getValue()) {
+				if (roadmapIds.contains(entry.getCourseId())) {
+					usedTerms.add(term.getKey());
+					last = Math.max(last, term.getKey());
+				}
+			}
+		}
+		List<Integer> empty = new ArrayList<>();
+		for (int index = 0; index < last; index++) {
+			boolean hasSaved = false;
+			for (PlannedCourse row : saved) {
+				if (row.getTermId() == sessions.get(index).getTermId()) {
+					hasSaved = true;
+				}
+			}
+			if (!usedTerms.contains(index) && !hasSaved) {
+				empty.add(index);
+			}
+		}
+		return empty;
+	}
+
+	// keeps rerun only when it is better: fewer courses in Could not place, then fewer empty terms, then earlier end
+	private static boolean isBetterPlan(Placement next, GeneratedPlan nextAttempt, List<Integer> nextEmpty,
+			Placement result, GeneratedPlan attempt, List<Integer> empty) {
+		if (nextAttempt.getUnplaced().size() != attempt.getUnplaced().size()) {
+			return nextAttempt.getUnplaced().size() < attempt.getUnplaced().size();
+		}
+		if (nextEmpty.size() != empty.size()) {
+			return nextEmpty.size() < empty.size();
+		}
+		return lastTerm(next) < lastTerm(result);
+	}
+
+	private static int lastTerm(Placement result) {
+		int last = -1;
+		for (Map.Entry<Integer, List<ProposedEntry>> term : result.entries.entrySet()) {
+			if (!term.getValue().isEmpty()) {
+				last = Math.max(last, term.getKey());
+			}
+		}
+		return last;
 	}
 
 	static class Placement {
 		private final List<RoadmapCourse> pending;
+		// holds roadmap and Suggested courses this placement tried, GE picks come later
+		private final List<RoadmapCourse> roadmap;
 		private final List<PlannedCourse> planned;
 		private final Map<Integer, List<ProposedEntry>> entries = new TreeMap<>();
 		final boolean valid;
 
-		Placement(List<RoadmapCourse> courses, int earliest, List<SessionInfo> sessions,
+		Placement(List<RoadmapCourse> courses, Map<Integer, Integer> slots, List<SessionInfo> sessions,
 				List<PlannedCourse> saved, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 				UpperDivisionGeRule udRule, List<RoadmapCourse> chosen) {
 			pending = new ArrayList<>(courses);
 			pending.addAll(chosen);
 			pending.sort(new RoadmapOrder());
+			roadmap = List.copyOf(pending);
 			planned = new ArrayList<>(saved);
-			placeRoadmap(pending, earliest, sessions, planned, groups, placements, udRule, entries, chosen);
+			placeRoadmap(pending, slots, sessions, planned, groups, placements, udRule, entries, chosen);
 			valid = Collections.disjoint(pending, chosen)
 					&& prerequisitesMet(planned, saved.size(), groups, placements, udRule);
 			pending.removeAll(chosen);
@@ -848,7 +990,7 @@ public class PlanGenerator {
 		return missing;
 	}
 
-	private static int findTerm(RoadmapCourse course, int earliest, List<SessionInfo> sessions,
+	private static int findTerm(RoadmapCourse course, Map<Integer, Integer> slots, List<SessionInfo> sessions,
 			List<PlannedCourse> planned, List<PrerequisiteGroup> groups, Map<Integer, List<String>> placements,
 			UpperDivisionGeRule udRule) {
 		// JDBC reads NULL roadmap position as 0.
@@ -856,7 +998,7 @@ public class PlanGenerator {
 		if (position <= 0) {
 			return sessions.size();
 		}
-		return findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()), Math.max(0, position - earliest),
+		return findTerm(course.getCourseId(), Double.parseDouble(course.getUnits()), slotOf(course, slots),
 				sessions, planned, groups, placements, udRule);
 	}
 
