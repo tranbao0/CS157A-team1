@@ -1570,6 +1570,7 @@ html.road-fit:not(.road-held) .road-frame:not(.is-fitted) {
     top: calc(var(--site-header-h) + var(--stick-gap));
     height: auto;
     justify-content: flex-start;
+    margin-top: 0;
   }
   /* card rises by header height when header slides away, transform keeps glide off layout */
   .is-measured .layout--detail .rail > .card { transition: transform var(--glide) var(--ease-out); }
