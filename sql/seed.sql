@@ -593,7 +593,7 @@ INSERT INTO student_placements (student_id, category_code) VALUES
 -- Catalog year 2025 unless noted.
 INSERT INTO prerequisite_groups (group_id, course_id, catalog_year) VALUES
   (1,  2,  2025),  -- CS 46B: CS 46A
-  (2,  2,  2025),  -- CS 46B: MATH 19, or M-I or M-II with PPA 70+
+  (2,  2,  2025),  -- CS 46B: MATH 19 or higher (MATH 30, 31, 32), or M-I or M-II with PPA 70+
   (3,  3,  2025),  -- CS 47: CS 46B
   (4,  6,  2025),  -- CS 146: CS 46B
   (5,  6,  2025),  -- CS 146: MATH 42
@@ -652,7 +652,7 @@ INSERT INTO prerequisite_groups (group_id, course_id, catalog_year) VALUES
   -- groups below also accept placement category, see group_accepts_category
   (59, 1,  2025),  -- CS 46A: M-I, M-II or M-III (MATH 1 not in sample data)
   (60, 15, 2025),  -- MATH 30: MATH 19, or M-I to M-III with PPA 70+, or M-IV with PPA 80+
-  (61, 19, 2025),  -- MATH 42: MATH 19, or M-I to M-III with PPA 70+, or M-IV with PPA 80+
+  (61, 19, 2025),  -- MATH 42: MATH 19 or higher (MATH 30, 31, 32), or M-I to M-III with PPA 70+, or M-IV with PPA 80+
   (62, 20, 2025),  -- PHYS 50: ENGL 1A or ENGL 1AS, or W-I, W-II or W-III
   (63, 35, 2025),  -- BIOL 30: ENGL 1A or ENGL 1AS, or W-I or W-II
   (64, 35, 2025),  -- BIOL 30: GE Area 2 math course, or M-I or M-II
@@ -664,7 +664,7 @@ INSERT INTO prerequisite_groups (group_id, course_id, catalog_year) VALUES
 
 INSERT INTO counts_towards (group_id, course_id) VALUES
   (1, 1),
-  (2, 14),
+  (2, 14), (2, 15), (2, 16), (2, 17),
   (3, 2),
   (4, 2),
   (5, 19),
@@ -720,7 +720,7 @@ INSERT INTO counts_towards (group_id, course_id) VALUES
   (57, 62),
   (58, 6),
   (60, 14),
-  (61, 14),
+  (61, 14), (61, 15), (61, 16), (61, 17),
   (62, 22), (62, 65),
   (63, 22), (63, 65),
   (64, 14), (64, 15), (64, 16), (64, 17),

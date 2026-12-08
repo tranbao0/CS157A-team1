@@ -130,6 +130,10 @@ public class CourseServlet extends HttpServlet {
 		if (path.equals("/catalog.jsp") && "completed".equals(request.getParameter("rail"))) {
 			href += "#catalog-rail";
 		}
+		// student was searching in Add completed courses, so Back scrolls to it like its Search button
+		if (path.equals("/transcript") && (place.contains("&q=") || place.contains("&area="))) {
+			href += "#tx-search-title";
+		}
 		return href;
 	}
 
@@ -165,7 +169,14 @@ public class CourseServlet extends HttpServlet {
 			}
 		}
 
+		// Enrollment card says each thing once: Completed checkbox already shows a passed course,
+		// and "No active section" already explains why there is nothing to plan
+		boolean showPlanAction = page != null && !page.isCompleted()
+				&& !(page.getSection() == null && availability != null
+						&& availability.isOnlyMissingSession(page.getCourse().getCourseId(), 0));
+
 		request.setAttribute("coursePage", page);
+		request.setAttribute("showPlanAction", showPlanAction);
 		request.setAttribute("loadError", loadError);
 		request.setAttribute("signedIn", signedIn);
 		request.setAttribute("canEdit", studentId != null);

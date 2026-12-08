@@ -46,6 +46,7 @@
 	String backHref = (String) request.getAttribute("backHref");
 	String courseParams = (String) request.getAttribute("courseParams");
 	PlanAvailability planAvailability = (PlanAvailability) request.getAttribute("planAvailability");
+	boolean showPlanAction = (Boolean) request.getAttribute("showPlanAction");
 
 	CourseDetail course = coursePage == null ? null : coursePage.getCourse();
 	CourseSection section = coursePage == null ? null : coursePage.getSection();
@@ -208,10 +209,12 @@ for (CoursePrerequisiteGroup group : groups) {
 				<noscript><button class="btn" type="submit">Save</button></noscript>
 <% } %>
             </form>
+<% if (showPlanAction) { %>
             <cc:planAction buttonClass="btn btn--primary" courseId='<%= String.valueOf(course.getCourseId()) %>'
                 sessionId='<%= section == null ? "0" : String.valueOf(section.getSessionId()) %>'
                 actionId="plan-course" signedIn="<%= signedIn %>" signInHref="<%= signInHref %>"
                 returnTo="<%= nextPath %>" availability="<%= planAvailability %>"/>
+<% } %>
 		</div>
 	</aside>
 <% } %>

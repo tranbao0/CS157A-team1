@@ -5,7 +5,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.coursecraft.model.PlanEntry;
 import com.coursecraft.model.PlannedCourse;
@@ -48,6 +50,30 @@ public class PlanEntryDao {
 				return rs.getDouble("units");
 			}
 		}
+	}
+
+	/*
+	 * Plan rows in sessions that have not started yet whose course student already passed.
+	 * Current and past sessions are left out, a course passed in the term it was planned for is just done.
+	 */
+	public Set<Integer> findUpcomingPassedIds(Connection connection, int studentId) throws SQLException {
+		String sql = "SELECT pe.plan_entry_id "
+				+ "FROM plan_entries pe "
+				+ "JOIN sessions s ON s.session_id = pe.session_id "
+				+ "JOIN completed co ON co.student_id = pe.student_id AND co.course_id = pe.course_id "
+				+ "WHERE pe.student_id = ? AND co.taken_and_passed = 1 AND s.start_date > CURDATE()";
+
+		Set<Integer> ids = new HashSet<>();
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setInt(1, studentId);
+
+			try (ResultSet rs = statement.executeQuery()) {
+				while (rs.next()) {
+					ids.add(rs.getInt("plan_entry_id"));
+				}
+			}
+		}
+		return ids;
 	}
 
 	/*
