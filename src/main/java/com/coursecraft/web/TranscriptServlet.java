@@ -122,7 +122,8 @@ public class TranscriptServlet extends HttpServlet {
 
 	/*
 	 * "shown" lists every course on page, "completed" the ticked ones, so unticked means remove.
-	 * Import also sends "imported" (courses it newly marked) and "major" (major it found on transcript).
+	 * Import also sends "imported" (courses it newly marked), "major" (major it found on transcript)
+	 * and "skipped" (codes of passed courses the catalog does not have).
 	 */
 	@Override
 	protected void doPost(HttpServletRequest request, HttpServletResponse response)
@@ -148,6 +149,10 @@ public class TranscriptServlet extends HttpServlet {
 				: "Transcript imported. " + imported + (imported == 1 ? " course" : " courses") + " marked completed.";
 		if (newMajor != null) {
 			message = (imported == 0 ? "Transcript imported." : message) + " Major set to " + newMajor + ".";
+		}
+		String[] skipped = request.getParameterValues("skipped");
+		if (imported >= 0 && skipped != null) {
+			message = (message + " " + TranscriptService.skippedText(List.of(skipped))).trim();
 		}
 		request.getSession().setAttribute(SAVED_MESSAGE, message);
 

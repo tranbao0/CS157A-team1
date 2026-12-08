@@ -21,6 +21,8 @@ import com.coursecraft.util.Db;
 
 // One request reads the student's evidence once, regardless of the number of sections.
 public class PlanAvailability {
+    private static final String NO_SESSION = "No current or future session is available.";
+
     private boolean knownStudent;
     private List<PrerequisiteGroup> groups = List.of();
     private List<PlannedCourse> planned = List.of();
@@ -84,6 +86,11 @@ public class PlanAvailability {
         return inPlan.contains(courseId);
     }
 
+    // true when + Plan area would only say no session is available, course page with no section already says that
+    public boolean isOnlyMissingSession(int courseId, int sessionId) {
+        return !isCompleted(courseId) && !isInPlan(courseId) && NO_SESSION.equals(reason(courseId, sessionId));
+    }
+
     // A missing snapshot or term never supplies evidence that prerequisites are met.
     public String reason(int courseId, int sessionId) {
         if (!knownStudent) {
@@ -96,7 +103,7 @@ public class PlanAvailability {
             return conflict;
         }
         if (!sessionTerms.containsKey(sessionId)) {
-            return "No current or future session is available.";
+            return NO_SESSION;
         }
         String key = courseId + ":" + sessionId;
         if (!reasons.containsKey(key)) {

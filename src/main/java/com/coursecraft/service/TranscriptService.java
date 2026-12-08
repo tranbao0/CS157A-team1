@@ -3,6 +3,7 @@ package com.coursecraft.service;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,6 +22,9 @@ import com.coursecraft.util.Db;
 
 // transcript rules live here, TranscriptServlet only reads form and picks page
 public class TranscriptService {
+
+	// upload message names this many skipped courses and only counts the rest, so it stays readable
+	private static final int MAX_SKIPPED_SHOWN = 10;
 
 	private final CompletedDao completedDao;
 
@@ -146,6 +150,30 @@ public class TranscriptService {
 		String code = course.getCode();
 		String haystack = (code + " " + code.replace(" ", "") + " " + course.getTitle()).toLowerCase(Locale.ROOT);
 		return haystack.contains(needle);
+	}
+
+	/*
+	 * Sentence for upload message about passed courses the catalog does not have, like
+	 * "Skipped, not in the CourseCraft catalog: NUFS 16." Empty when there are none.
+	 * Codes come from browser, so anything that does not look like a course code is dropped.
+	 */
+	public static String skippedText(List<String> codes) {
+		Set<String> unique = new LinkedHashSet<>();
+		for (String code : codes) {
+			if (code.matches("[A-Z][A-Z0-9]{1,4} \\d{1,3}[A-Z]{0,3}")) {
+				unique.add(code);
+			}
+		}
+		if (unique.isEmpty()) {
+			return "";
+		}
+		List<String> shown = new ArrayList<>(unique);
+		String more = "";
+		if (shown.size() > MAX_SKIPPED_SHOWN) {
+			more = " and " + (shown.size() - MAX_SKIPPED_SHOWN) + " more";
+			shown = shown.subList(0, MAX_SKIPPED_SHOWN);
+		}
+		return "Skipped, not in the CourseCraft catalog: " + String.join(", ", shown) + more + ".";
 	}
 
 	/*

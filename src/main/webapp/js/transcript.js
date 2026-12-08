@@ -127,7 +127,7 @@
         if (!SUBJECT.test(tokens[i]) || !NUMBER.test(tokens[i + 1])) { continue; }
         var grade = gradeOf(tokens, i + 1);
         if (grade) {
-          var code = tokens[i] + tokens[i + 1];
+          var code = tokens[i] + ' ' + tokens[i + 1];
           found[code] = found[code] || PASSING.indexOf(grade) >= 0;
           break;
         }
@@ -187,11 +187,17 @@
         return;
       }
 
+      // passed courses the catalog does not have are skipped, saved message names them
       var matched = [];
+      var skipped = [];
       graded.forEach(function (code) {
-        var course = byCode[code];
-        if (found[code] && course) { matched.push(course); }
+        if (!found[code]) { return; }
+        var course = byCode[normalize(code)];
+        if (course) { matched.push(course); } else { skipped.push(code); }
       });
+      if (matched.length || newMajor) {
+        skipped.forEach(function (code) { addField('skipped', code); });
+      }
       if (!matched.length && newMajor) {
         say('Saving your major...');
         form.submit();

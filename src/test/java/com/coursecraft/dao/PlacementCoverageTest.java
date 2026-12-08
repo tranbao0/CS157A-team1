@@ -46,41 +46,38 @@ class PlacementCoverageTest {
 	}
 
 	@Test
-	void dataScienceNeedsPlacementForPrerequisites() throws SQLException {
-		checkPrerequisiteCoverage(6, false, false, false);
+	void dataScienceNeedsPlacementWithoutPassedMath() throws SQLException {
+		checkMathCoverage(6, false);
+	}
+
+	// MATH 30 meets MATH 19 groups of CS 46B and MATH 42, so MATH 19 or placement is not needed
+	@Test
+	void passedCalculusCoversDataSciencePlacement() throws SQLException {
+		checkMathCoverage(6, true);
 	}
 
 	@Test
-	void passedPrerequisitesCoverDataSciencePlacement() throws SQLException {
-		checkPrerequisiteCoverage(6, true, true, true);
+	void computerScience2026NeedsPlacementWithoutPassedMath() throws SQLException {
+		checkMathCoverage(3, false);
 	}
 
 	@Test
-	void computerScience2026NeedsPlacementForPrerequisites() throws SQLException {
-		checkPrerequisiteCoverage(3, false, false, false);
+	void passedCalculusCoversComputerScience2026Placement() throws SQLException {
+		checkMathCoverage(3, true);
 	}
 
-	@Test
-	void computerScience2026StillNeedsPlacementAfterPassingDataStructures() throws SQLException {
-		checkPrerequisiteCoverage(3, true, false, false);
-	}
-
-	private void checkPrerequisiteCoverage(int roadmapId, boolean passedDataStructures,
-			boolean passedDiscreteMath, boolean covered)
-			throws SQLException {
+	// student passed CS 46A and ENGL 1A, and MATH 30 when passedCalculus, only then placement is covered
+	private void checkMathCoverage(int roadmapId, boolean passedCalculus) throws SQLException {
 		try (Connection connection = Db.getConnection(); Statement sql = connection.createStatement()) {
 			connection.setAutoCommit(false);
 			try {
 				sql.executeUpdate("INSERT INTO students (student_id, email, password_hash, roadmap_id) "
 						+ "VALUES (901, 'placement-dao@example.test', 'unused', " + roadmapId + ")");
-				sql.executeUpdate("INSERT INTO completed VALUES (901, 1, 1), (901, 15, 1), (901, 22, 1)");
-				if (passedDataStructures) {
-					sql.executeUpdate("INSERT INTO completed VALUES (901, 2, 1)");
+				sql.executeUpdate("INSERT INTO completed VALUES (901, 1, 1), (901, 22, 1)");
+				if (passedCalculus) {
+					sql.executeUpdate("INSERT INTO completed VALUES (901, 15, 1)");
 				}
-				if (passedDiscreteMath) {
-					sql.executeUpdate("INSERT INTO completed VALUES (901, 19, 1)");
-				}
-				assertEquals(covered, dao.isPlacementCovered(connection, 901));
+				assertEquals(passedCalculus, dao.isPlacementCovered(connection, 901));
 			} finally {
 				connection.rollback();
 			}

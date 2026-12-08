@@ -212,6 +212,40 @@ class SeedDataTest {
 		}
 	}
 
+	// student who passed calculus may have skipped MATH 19, so higher math must open the same courses.
+	// MATH 30 is left out, it cannot be its own prerequisite.
+	@Test
+	void groupsAcceptingMath19AlsoAcceptHigherMath() throws SQLException {
+		String sql = "SELECT pg.group_id, c.subject, c.course_number, pg.catalog_year, "
+				+ "       (SELECT COUNT(*) FROM counts_towards ct "
+				+ "        JOIN courses o ON o.course_id = ct.course_id "
+				+ "        WHERE ct.group_id = pg.group_id AND o.subject = 'MATH' "
+				+ "          AND o.course_number IN ('30', '31', '32')) AS higher_math "
+				+ "FROM prerequisite_groups pg "
+				+ "JOIN courses c ON c.course_id = pg.course_id "
+				+ "JOIN counts_towards ct19 ON ct19.group_id = pg.group_id "
+				+ "JOIN courses m19 ON m19.course_id = ct19.course_id "
+				+ "                AND m19.subject = 'MATH' AND m19.course_number = '19' "
+				+ "WHERE NOT (c.subject = 'MATH' AND c.course_number = '30') "
+				+ "ORDER BY pg.group_id";
+
+		int checked = 0;
+		List<String> missing = new ArrayList<>();
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			while (rs.next()) {
+				checked++;
+				if (rs.getInt("higher_math") != 3) {
+					missing.add("group " + rs.getInt("group_id") + " " + rs.getString("subject") + " "
+							+ rs.getString("course_number") + " (" + rs.getInt("catalog_year") + ")");
+				}
+			}
+		}
+		assertTrue(checked > 0, "Expected groups that accept MATH 19");
+		assertTrue(missing.isEmpty(), "Groups that accept MATH 19 but not all of MATH 30, 31 and 32: " + missing);
+	}
+
 	// course with 2025 rules but none at or before student's catalog year would show no prerequisites at all
 	@Test
 	void coursesWith2025PrerequisitesHaveRulesForEarlierStudentYears() throws SQLException {
