@@ -18,11 +18,14 @@
     jspContext.setAttribute("reason", reason);
     jspContext.setAttribute("done", availability != null && availability.isCompleted(course));
     jspContext.setAttribute("planned", availability != null && availability.isInPlan(course));
+    jspContext.setAttribute("hasSession", targetSession > 0);
 %>
 <div class="plan-action" id="<c:out value='${actionId}'/>" data-plan-action>
 <c:choose>
     <c:when test="${!signedIn}">
-        <a class="<c:out value='${buttonClass}'/>" href="<c:out value='${signInHref}'/>">+ Plan<span class="visually-hidden">, sign in to add this course</span></a>
+        <c:if test="${hasSession}">
+            <a class="<c:out value='${buttonClass}'/>" href="<c:out value='${signInHref}'/>">+ Plan<span class="visually-hidden">, sign in to add this course</span></a>
+        </c:if>
     </c:when>
     <c:when test="${done}"><button class="<c:out value='${buttonClass}'/> is-added" type="button" disabled>Completed</button></c:when>
     <c:when test="${planned}"><button class="<c:out value='${buttonClass}'/> is-added" type="button" disabled>In plan</button></c:when>

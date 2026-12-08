@@ -24,6 +24,10 @@
 
 <main class="narrow" id="main">
 <c:choose>
+	<c:when test="${pageContext.errorData.statusCode == 403}">
+	<h1 class="narrow__title">Access denied</h1>
+	<p class="note">You need an admin account to view this page.</p>
+	</c:when>
 	<c:when test="${pageContext.errorData.statusCode == 404}">
 	<h1 class="narrow__title">Page not found</h1>
 	<p class="note">That address does not exist.</p>
