@@ -520,25 +520,78 @@ class PlanGeneratorTest {
 	}
 
 	@Test
-	void keepsSpaceForPositionWithNoMissingCourse() {
+	void leavesNoEmptyTermForPositionWithNoMissingCourse() {
 		GeneratedPlan plan = checkedPlan(List.of(
 				course(1, 2, "Major", false, null),
 				course(2, 3, "Major", true, null),
 				course(3, 4, "Major", false, null)), sessions(), List.of(), List.of(), Map.of(), Map.of(), Map.of());
 		assertEquals(2, plan.getTerms().size());
 		assertEquals(7, plan.getTerms().get(0).getTermId());
-		assertEquals(11, plan.getTerms().get(1).getTermId());
+		assertEquals(9, plan.getTerms().get(1).getTermId());
+	}
+
+	@Test
+	void startsNextRoadmapTermInFirstTermWhenEarlierCourseIsBlocked() {
+		assertEquals(List.of("7:2", "9:3", "1:Needs CS 99 first."), schedule(
+				List.of(required(1, 1), required(2, 2), required(3, 3)), List.of(group(1, 99), group(3, 2)),
+				List.of(), Map.of()));
+	}
+
+	@Test
+	void placesLaterRoadmapTermsInOrderWithNoEmptyTerm() {
+		assertEquals(List.of("7:2", "7:5", "9:3", "11:4", "1:Needs CS 99 first."), schedule(
+				List.of(required(1, 1), required(2, 2), required(5, 2), required(3, 4), required(4, 5)),
+				List.of(group(1, 99), group(4, 3)), List.of(), Map.of()));
+	}
+
+	@Test
+	void closesTwoEmptyTermsInRowAfterBlockedRoadmapTerms() {
+		assertEquals(List.of("7:3", "9:4", "1:Needs CS 99 first.", "2:Needs CS 1 first."), schedule(
+				List.of(required(1, 1), required(2, 2), required(3, 3), required(4, 4)),
+				List.of(group(1, 99), group(2, 1), group(4, 3)), List.of(), Map.of(), Map.of(), Map.of(), sessions(4)));
+	}
+
+	@Test
+	void placesLastRoadmapCourseWhenClosingEmptyTermLeavesOtherEmptyTerms() {
+		List<RoadmapCourse> courses = List.of(required(1, 1), required(2, 2), required(3, 3), required(4, 4),
+				required(5, 5), required(6, 6), required(7, 7));
+		assertEquals(List.of("7:1", "9:3", "11:6", "12:7", "2:Needs CS 99 first.", "4:Needs CS 98 first.",
+				"5:Needs CS 97 first."), schedule(courses, List.of(group(2, 99), group(4, 98), group(5, 97)),
+						List.of(), Map.of(), Map.of(), Map.of(), sessions(5)));
+	}
+
+	@Test
+	void keepsPlanWhenClosingGeOnlyTermWouldLeaveCourseUnplaced() {
+		List<RoadmapCourse> courses = List.of(unitCourse(5, 1, 3), unitCourse(1, 2, 4), unitCourse(2, 2, 4),
+				unitCourse(3, 2, 4), unitCourse(4, 2, 4), required(6, 3));
+		UpperDivisionGeRule rule = new UpperDivisionGeRule(Map.of(10, "1A", 11, "1B"),
+				Map.of(1, 4.0, 2, 4.0, 3, 4.0, 4, 4.0, 5, 3.0, 6, 3.0, 10, 3.0, 11, 3.0, 20, 54.0), Set.of(20),
+				Set.of(), Set.of("1A", "1B"), Set.of(5));
+		assertEquals(List.of("7:11*", "7:10*", "9:1", "9:2", "9:3", "9:4", "9:5", "11:6"), describe(
+				PlanGenerator.mapCourses(courses, sessions(), List.of(), List.of(group(6, 5)), Map.of(), rule,
+						Map.of(10, geCourse(10, "ENGL", "1A", "1A", "3"), 11, geCourse(11, "COMM", "41", "1B", "3")),
+						Map.of(), List.of(openArea("1A"), openArea("1B")))));
+	}
+
+	@Test
+	void movesEachHighRiskCourseInPrerequisiteChain() {
+		assertEquals(List.of("7:2", "7:3", "9:6", "11:7"), schedule(
+				List.of(required(3, 1), unitCourse(2, 2, 4), required(6, 3), required(7, 3)),
+				List.of(group(6, 2), group(7, 6)), List.of(), Map.of(), Map.of(),
+				Map.of(2, "High", 6, "High", 7, "High")));
 	}
 
 	@Test
 	void listsCourseThatMapsPastLastTermAsUnplaced() {
 		GeneratedPlan plan = checkedPlan(List.of(
 				course(1, 1, "Major", false, null),
-				course(2, 4, "Major", false, null)), sessions(), List.of(), List.of(), Map.of(), Map.of(), Map.of());
-		assertEquals(1, plan.getTerms().size());
+				course(2, 2, "Major", false, null),
+				course(3, 3, "Major", false, null),
+				course(4, 4, "Major", false, null)), sessions(), List.of(), List.of(), Map.of(), Map.of(), Map.of());
+		assertEquals(3, plan.getTerms().size());
 		assertEquals(1, plan.getUnplaced().size());
-		assertEquals(2, plan.getUnplaced().get(0).getCourseId());
-		assertEquals("CS 2 has no term available yet.", plan.getUnplaced().get(0).getReason());
+		assertEquals(4, plan.getUnplaced().get(0).getCourseId());
+		assertEquals("CS 4 has no term available yet.", plan.getUnplaced().get(0).getReason());
 	}
 
 	@Test
@@ -562,7 +615,7 @@ class PlanGeneratorTest {
 
 	@Test
 	void movesDependentAfterPrerequisiteFromLaterRoadmapPosition() {
-		assertEquals(List.of("9:2", "11:1"), schedule(List.of(required(1, 1), required(2, 2)),
+		assertEquals(List.of("7:2", "9:1"), schedule(List.of(required(1, 1), required(2, 2)),
 				List.of(group(1, 2)), List.of(), Map.of()));
 	}
 
@@ -654,7 +707,8 @@ class PlanGeneratorTest {
 
 	@Test
 	void triesSuggestionWhenRoadmapOptionIsInLastTerm() {
-		assertEquals(List.of("7:10*", "9:1", "11:4"), suggestions(List.of(required(1, 1), required(4, 3)),
+		assertEquals(List.of("7:10*", "9:1", "9:5", "11:4"), suggestions(List.of(required(1, 1), required(5, 2),
+				required(4, 3)),
 				List.of(group(1, 4, 10)), List.of(), Map.of(), Map.of()));
 	}
 
@@ -735,7 +789,8 @@ class PlanGeneratorTest {
 		List<RoadmapCourse> courses = List.of(required(1, 1));
 		List<PrerequisiteGroup> groups = List.of(group(1, 2), group(3, 4));
 		List<RoadmapCourse> chosen = List.of(required(2, 1), required(3, 1));
-		PlanGenerator.Placement trial = new PlanGenerator.Placement(courses, 1, sessions(), List.of(),
+		PlanGenerator.Placement trial = new PlanGenerator.Placement(courses, PlanGenerator.roadmapSlots(courses),
+				sessions(), List.of(),
 				groups, Map.of(), NO_UD_GE_RULE, chosen);
 		assertEquals(0, trial.remaining());
 		assertFalse(PlanGenerator.isLegal(trial, chosen, 0, groups, Map.of()));
@@ -769,7 +824,7 @@ class PlanGeneratorTest {
 
 	@Test
 	void placesEachSuggestionAfterItsPrerequisites() {
-		assertEquals(List.of("7:10*", "9:1", "11:3", "11:11*", "12:2"), schedule(
+		assertEquals(List.of("7:3", "9:11*", "11:2", "12:1"), schedule(
 				List.of(required(1, 1), required(2, 1), required(3, 3)),
 				List.of(group(1, 2, 10), group(2, 11), group(11, 1, 3)),
 				List.of(), Map.of(), catalog(), Map.of(), sessions(5)));
@@ -838,7 +893,7 @@ class PlanGeneratorTest {
 
 	@Test
 	void placesCourseAfterSuggestedChainAndPlacementOption() {
-		assertEquals(List.of("7:1", "7:102*", "8:104*", "10:3", "10:4", "11:2"), fixture(new int[] {1, 3, 4, 4},
+		assertEquals(List.of("7:1", "7:102*", "8:104*", "9:3", "9:4", "10:2"), fixture(new int[] {1, 3, 4, 4},
 				new int[][] {{2, 3}, {2, 104, 103}, {3, 102}, {3, 104}, {4, 102}, {100, 1, 104, 101}, {104, 1}},
 				Map.of(2, List.of("P2"), 3, List.of("P3")), 5, Map.of()));
 	}
@@ -853,7 +908,8 @@ class PlanGeneratorTest {
 
 	@Test
 	void leavesPlacementAndLastTermOnlySuggestionsOut() {
-		assertEquals(List.of("8:2", "1:Needs CS 3 or CS 102 or placement P1 first.", "3:Needs CS 101, and CS 102 or CS 1 first.",
+		assertEquals(List.of("7:2",
+				"1:Needs CS 3 or CS 102 or placement P1 first.", "3:Needs CS 101, and CS 102 or CS 1 first.",
 				"4:Needs CS 3 or CS 1 or CS 104, and CS 103 or CS 104 or placement P6 first."), fixture(new int[] {1, 2, 1, 1},
 						new int[][] {{1, 3, 102}, {1, 4, 2}, {3, 101}, {3, 102, 1}, {4, 3, 1, 104},
 								{4, 103, 104}, {101, 103, 3}, {102, 4, 101, 100}, {103, 101, 104, 1}, {104, 4}},
@@ -862,7 +918,7 @@ class PlanGeneratorTest {
 
 	@Test
 	void omitsOptionAlreadyMetByEarlierRoadmapCourse() {
-		assertEquals(List.of("7:101*", "7:104*", "8:4", "8:5", "9:2", "9:3", "10:1"), fixture(new int[] {4, 3, 3, 1, 1},
+		assertEquals(List.of("7:101*", "7:104*", "8:2", "8:3", "8:4", "8:5", "9:1"), fixture(new int[] {4, 3, 3, 1, 1},
 				new int[][] {{1, 100, 4}, {1, 104}, {2, 103, 101, 4}, {4, 100, 101, 2}, {4, 102, 104}, {5, 102, 101}, {5, 101}},
 				Map.of(3, List.of("P3"), 4, List.of("P4")), 5, Map.of()));
 	}
@@ -905,8 +961,9 @@ class PlanGeneratorTest {
 		assertEquals(List.of("7:112*", "9:1", "2:Roadmap gives CS 2 no term."), schedule(
 				List.of(required(1, 1), required(2, 0)), List.of(group(1, 112), outsideOptions(2)),
 				List.of(), Map.of(), outsideCatalog(13), Map.of()));
-		assertEquals(List.of("7:112*", "9:1", "2:CS 2 has no term available yet."), schedule(
-				List.of(required(1, 1), required(2, 4)), List.of(group(1, 112), outsideOptions(2)),
+		assertEquals(List.of("7:112*", "9:1", "9:3", "11:4", "2:CS 2 has no term available yet."), schedule(
+				List.of(required(1, 1), required(3, 2), required(4, 3), required(2, 4)),
+				List.of(group(1, 112), outsideOptions(2)),
 				List.of(), Map.of(), outsideCatalog(13), Map.of()));
 	}
 
@@ -1065,12 +1122,9 @@ class PlanGeneratorTest {
 				}
 			}
 		}
+		// reference search uses first roadmap mapping only, and closing empty term can place more
 		if (best.candidateCount() <= 12) {
-			if (risks.containsValue("High")) {
-				assertTrue(placed >= best.roadmapCount());
-			} else {
-				assertEquals(best.roadmapCount(), placed);
-			}
+			assertTrue(placed >= best.roadmapCount());
 		}
 		return plan;
 	}
@@ -1099,14 +1153,10 @@ class PlanGeneratorTest {
 		}
 		List<PlannedCourse> prior = priorCourses(courses, saved);
 		List<RoadmapCourse> pending = new ArrayList<>();
-		int earliest = Integer.MAX_VALUE;
 		for (RoadmapCourse course : courses) {
 			if (!course.isPassed() && !"Elective".equals(course.getRequirementType())
 					&& course.getPlannedTermLabel() == null) {
 				pending.add(course);
-				if (course.getSuggestedTerm() > 0) {
-					earliest = Math.min(earliest, course.getSuggestedTerm());
-				}
 			}
 		}
 		checkTermLoads(plan, saved, problems);
@@ -1121,7 +1171,8 @@ class PlanGeneratorTest {
 			kept.remove(suggestion);
 			boolean changed;
 			do {
-				PlanGenerator.Placement run = new PlanGenerator.Placement(pending, earliest, sessions, prior,
+				PlanGenerator.Placement run = new PlanGenerator.Placement(pending, PlanGenerator.roadmapSlots(pending),
+						sessions, prior,
 						groups, placements, NO_UD_GE_RULE, kept);
 				List<PlannedCourse> replayed = replayedProposals(run, prior.size());
 				changed = false;
@@ -1225,14 +1276,17 @@ class PlanGeneratorTest {
 			if (!course.isPassed() && !"Elective".equals(course.getRequirementType())
 					&& course.getPlannedTermLabel() == null) {
 				best.pending.add(course);
-				if (course.getSuggestedTerm() > 0) {
-					best.earliest = Math.min(best.earliest, course.getSuggestedTerm());
-				}
 			}
 		}
 		for (RoadmapCourse course : best.pending) {
-			int position = course.getSuggestedTerm();
-			if (position > 0 && position - best.earliest < sessions.size()) {
+			// roadmap terms before this one that still have missing course each take one term
+			Set<Integer> earlier = new HashSet<>();
+			for (RoadmapCourse other : best.pending) {
+				if (other.getSuggestedTerm() > 0 && other.getSuggestedTerm() < course.getSuggestedTerm()) {
+					earlier.add(other.getSuggestedTerm());
+				}
+			}
+			if (course.getSuggestedTerm() > 0 && earlier.size() < sessions.size()) {
 				toVisit.add(course.getCourseId());
 			}
 		}
@@ -1271,7 +1325,6 @@ class PlanGeneratorTest {
 		private final Map<Integer, List<String>> placements;
 		private final List<RoadmapCourse> pending = new ArrayList<>();
 		private final List<RoadmapCourse> candidates = new ArrayList<>();
-		private int earliest = Integer.MAX_VALUE;
 		private int roadmapCount = -1;
 
 		BestPlacement(List<SessionInfo> sessions, List<PlannedCourse> saved, List<PrerequisiteGroup> groups,
@@ -1298,7 +1351,8 @@ class PlanGeneratorTest {
 				trySubsets(next + 1, included);
 				return;
 			}
-			PlanGenerator.Placement run = new PlanGenerator.Placement(pending, earliest, sessions, saved,
+			PlanGenerator.Placement run = new PlanGenerator.Placement(pending, PlanGenerator.roadmapSlots(pending),
+					sessions, saved,
 					groups, placements, NO_UD_GE_RULE, chosen);
 			List<PlannedCourse> proposed = replayedProposals(run, saved.size());
 			if (!validProposals(proposed, saved, groups, placements)) {
@@ -1331,8 +1385,8 @@ class PlanGeneratorTest {
 
 	@Test
 	void movesHighRiskCourseOnlyOneTerm() {
-		assertEquals(List.of("7:1", "9:2"), schedule(List.of(required(1, 1), required(2, 3)), List.of(), List.of(),
-				Map.of(), Map.of(), Map.of(2, "High")));
+		assertEquals(List.of("7:1", "9:2", "9:3"), schedule(List.of(required(1, 1), required(3, 2), required(2, 3)),
+				List.of(), List.of(), Map.of(), Map.of(), Map.of(2, "High")));
 	}
 
 	@Test
@@ -1383,26 +1437,28 @@ class PlanGeneratorTest {
 	void retriesRoadmapAndUpdatesReasonsAfterHighRiskMove() {
 		PrerequisiteGroup outside = new PrerequisiteGroup(4, 3);
 		outside.addOption(50, "CS 50");
-		List<RoadmapCourse> courses = List.of(required(1, 1), required(2, 3), required(3, 3));
-		assertEquals(List.of("7:1", "9:2", "11:3"), schedule(courses, List.of(group(3, 2)), List.of(),
+		List<RoadmapCourse> courses = List.of(required(1, 1), required(4, 2), required(2, 3), required(3, 3));
+		assertEquals(List.of("7:1", "9:2", "9:4", "11:3"), schedule(courses, List.of(group(3, 2)), List.of(),
 				Map.of(), Map.of(), Map.of(2, "High")));
-		assertEquals(List.of("7:1", "9:2", "3:Needs CS 50 first."), schedule(courses,
+		assertEquals(List.of("7:1", "9:2", "9:4", "3:Needs CS 50 first."), schedule(courses,
 				List.of(group(3, 2), outside), List.of(), Map.of(), Map.of(), Map.of(2, "High")));
 	}
 
 	@Test
 	void keepsHighRiskCourseWhenMovingItWouldLeaveSuggestionWithoutUse() {
 		// CS 1 would become a second earlier option of CS 2's group, so Suggested CS 10 would have no use.
-		assertEquals(List.of("7:3", "7:10*", "11:1", "11:2"), schedule(
-				List.of(required(1, 3), required(2, 3), required(3, 1)), List.of(group(2, 1, 10)), List.of(),
+		assertEquals(List.of("7:3", "7:10*", "9:4", "11:1", "11:2"), schedule(
+				List.of(required(1, 3), required(2, 3), required(3, 1), required(4, 2)), List.of(group(2, 1, 10)),
+				List.of(),
 				Map.of(), catalog(), Map.of(1, "High")));
 	}
 
 	@Test
 	void movesHighRiskCourseOnASecondPassWhenItsNeighbourMovesFirst() {
 		// CS 1 stays while it would be a second earlier option for CS 2; CS 2 moves, then CS 1 follows.
-		assertEquals(List.of("7:3", "7:10*", "9:1", "9:2"), schedule(
-				List.of(required(1, 3), required(2, 3), required(3, 1)), List.of(group(2, 1, 10)), List.of(),
+		assertEquals(List.of("7:3", "7:10*", "9:1", "9:2", "9:4"), schedule(
+				List.of(required(1, 3), required(2, 3), required(3, 1), required(4, 2)), List.of(group(2, 1, 10)),
+				List.of(),
 				Map.of(), catalog(), Map.of(1, "High", 2, "High")));
 	}
 
