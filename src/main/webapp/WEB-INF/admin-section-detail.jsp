@@ -8,6 +8,7 @@
 	<title>Edit Section - CourseCraft</title>
 	<%@ include file="/WEB-INF/jspf/head.jspf" %>
 	<script src="${pageContext.request.contextPath}/js/header.js" defer></script>
+	<script src="${pageContext.request.contextPath}/js/select-menu.js" defer></script>
 </head>
 <body>
 
@@ -21,7 +22,7 @@
 <main class="admin-wrap admin-wrap--detail" id="main">
 	<div class="admin-bar admin-bar--detail">
 		<div>
-			<h1><c:out value="${section.courseCode}"/> &mdash; Section <c:out value="${section.sectionCode}"/></h1>
+			<h1><c:out value="${section.courseCode}"/> - Section <c:out value="${section.sectionCode}"/></h1>
 			<p class="admin-muted">
 				<c:out value="${section.courseTitle}"/> &middot;
 				<c:out value="${section.sessionLabel}"/> &middot;
@@ -61,10 +62,10 @@
 			<input type="hidden" name="action" value="updateSection">
 			<input type="hidden" name="sectionId" value="${section.sectionId}">
 
-			<div class="admin-grid">
+			<div class="admin-grid admin-grid--3x2">
 				<div class="field">
 					<label class="field__label" for="edit-course">Course</label>
-					<select class="field__input field__select" id="edit-course" name="courseId" required>
+					<select class="field__input field__select" id="edit-course" name="courseId" data-menu required>
 						<c:forEach var="course" items="${courses}">
 							<option value="${course.courseId}"<c:if test="${course.courseId == section.courseId}"> selected</c:if>>
 								<c:out value="${course.code}"/>
@@ -75,7 +76,7 @@
 
 				<div class="field">
 					<label class="field__label" for="edit-session">Session</label>
-					<select class="field__input field__select" id="edit-session" name="sessionId" required>
+					<select class="field__input field__select" id="edit-session" name="sessionId" data-menu required>
 						<c:forEach var="sess" items="${sessions}">
 							<option value="${sess.sessionId}"<c:if test="${sess.sessionId == section.sessionId}"> selected</c:if>>
 								<c:out value="${sess.label}"/>
@@ -96,12 +97,21 @@
 
 				<div class="field">
 					<label class="field__label" for="edit-mode">Mode</label>
-					<input class="field__input" type="text" id="edit-mode" name="modeOfInstruction" maxlength="20" value="<c:out value='${section.modeOfInstruction}'/>">
+					<select class="field__input field__select" id="edit-mode" name="modeOfInstruction" data-menu required>
+						<option value="In Person"<c:if test="${section.modeOfInstruction == 'In Person'}"> selected</c:if>>In Person</option>
+						<option value="Hybrid"<c:if test="${section.modeOfInstruction == 'Hybrid'}"> selected</c:if>>Hybrid</option>
+						<option value="Online"<c:if test="${section.modeOfInstruction == 'Online'}"> selected</c:if>>Online</option>
+					</select>
 				</div>
 
 				<div class="field">
 					<label class="field__label" for="edit-type">Type</label>
-					<input class="field__input" type="text" id="edit-type" name="type" maxlength="10" value="<c:out value='${section.type}'/>" required>
+					<select class="field__input field__select" id="edit-type" name="type" data-menu required>
+						<option value="LEC"<c:if test="${section.type == 'LEC'}"> selected</c:if>>LEC</option>
+						<option value="LAB"<c:if test="${section.type == 'LAB'}"> selected</c:if>>LAB</option>
+						<option value="SEM"<c:if test="${section.type == 'SEM'}"> selected</c:if>>SEM</option>
+						<option value="ACT"<c:if test="${section.type == 'ACT'}"> selected</c:if>>ACT</option>
+					</select>
 				</div>
 			</div>
 
@@ -170,32 +180,32 @@
 						<tbody>
 							<c:forEach var="snap" items="${snapshots}" varStatus="st">
 								<tr>
-									<td><c:out value="${snap.capturedAt}"/></td>
+									<td class="admin-nowrap"><c:out value="${snap.capturedAt}"/></td>
 									<td>
-										<input class="field__input admin-num" type="number" min="0" name="seatCapacity" value="${snap.seatCapacity}" form="edit-snap-${st.index}" required>
+										<input class="field__input admin-num" type="number" min="0" name="seatCapacity" value="${snap.seatCapacity}" form="edit-snap-${st.index}" aria-label="Seat capacity for snapshot ${snap.capturedAt}" required>
 									</td>
 									<td>
-										<input class="field__input admin-num" type="number" min="0" name="enrolledCount" value="${snap.enrolledCount}" form="edit-snap-${st.index}" required>
+										<input class="field__input admin-num" type="number" min="0" name="enrolledCount" value="${snap.enrolledCount}" form="edit-snap-${st.index}" aria-label="Enrolled count for snapshot ${snap.capturedAt}" required>
 									</td>
 									<td>
-										<input class="field__input admin-num" type="number" min="0" name="openSeats" value="${snap.openSeats}" form="edit-snap-${st.index}" required>
+										<input class="field__input admin-num" type="number" min="0" name="openSeats" value="${snap.openSeats}" form="edit-snap-${st.index}" aria-label="Open seats for snapshot ${snap.capturedAt}" required>
 									</td>
 									<td>
-										<input class="field__input admin-num" type="number" min="0" name="waitlistCount" value="${snap.waitlistCount}" form="edit-snap-${st.index}" required>
+										<input class="field__input admin-num" type="number" min="0" name="waitlistCount" value="${snap.waitlistCount}" form="edit-snap-${st.index}" aria-label="Waitlist count for snapshot ${snap.capturedAt}" required>
 									</td>
 									<td>
-										<div class="admin-actions">
+										<div class="admin-actions admin-actions--table">
 											<form id="edit-snap-${st.index}" method="post" action="${pageContext.request.contextPath}/admin/sections">
 												<input type="hidden" name="action" value="updateSnapshot">
 												<input type="hidden" name="sectionId" value="${section.sectionId}">
 												<input type="hidden" name="capturedAt" value="<c:out value='${snap.capturedAt}'/>">
-												<button type="submit" class="btn">Save</button>
+												<button type="submit" class="btn btn--sm">Save</button>
 											</form>
 											<form method="post" action="${pageContext.request.contextPath}/admin/sections">
 												<input type="hidden" name="action" value="deleteSnapshot">
 												<input type="hidden" name="sectionId" value="${section.sectionId}">
 												<input type="hidden" name="capturedAt" value="<c:out value='${snap.capturedAt}'/>">
-												<button type="submit" class="btn">Delete</button>
+												<button type="submit" class="btn btn--sm">Delete</button>
 											</form>
 										</div>
 									</td>

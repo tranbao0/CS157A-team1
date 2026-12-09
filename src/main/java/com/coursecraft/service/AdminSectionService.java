@@ -77,13 +77,15 @@ public class AdminSectionService {
     // Adds a new Active section and recomputes its term's bottleneck scores in one transaction
     public int addSection(int courseId, int sessionId, int classNumber, String sectionCode,
             String modeOfInstruction, String type) throws SQLException {
-        validateSectionFields(classNumber, sectionCode, type);
+        String cleanMode = normalizeMode(modeOfInstruction);
+        String cleanType = normalizeType(type);
+        validateSectionFields(classNumber, sectionCode);
         try (Connection connection = Db.getConnection()) {
             connection.setAutoCommit(false);
             try {
                 int termId = requireTermIdForSession(connection, sessionId);
                 int sectionId = sectionDao.insert(connection, courseId, sessionId, classNumber,
-                        sectionCode.trim(), cleanOptional(modeOfInstruction), type.trim());
+                        sectionCode.trim(), cleanMode, cleanType);
                 bottleneckScoreDao.recomputeForTerm(connection, termId);
                 connection.commit();
                 return sectionId;
@@ -99,7 +101,9 @@ public class AdminSectionService {
     // Updates an existing section and recomputes affected term(s) in one transaction
     public void updateSection(int sectionId, int courseId, int sessionId, int classNumber,
             String sectionCode, String modeOfInstruction, String type) throws SQLException {
-        validateSectionFields(classNumber, sectionCode, type);
+        String cleanMode = normalizeMode(modeOfInstruction);
+        String cleanType = normalizeType(type);
+        validateSectionFields(classNumber, sectionCode);
         try (Connection connection = Db.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -109,7 +113,7 @@ public class AdminSectionService {
                 }
                 int newTermId = requireTermIdForSession(connection, sessionId);
                 sectionDao.update(connection, sectionId, courseId, sessionId, classNumber,
-                        sectionCode.trim(), cleanOptional(modeOfInstruction), type.trim());
+                        sectionCode.trim(), cleanMode, cleanType);
                 bottleneckScoreDao.recomputeForTerm(connection, newTermId);
                 if (existing.getTermId() != newTermId) {
                     bottleneckScoreDao.recomputeForTerm(connection, existing.getTermId());
@@ -239,16 +243,35 @@ public class AdminSectionService {
         throw new IllegalArgumentException("Session not found.");
     }
 
-    private void validateSectionFields(int classNumber, String sectionCode, String type) {
+    private void validateSectionFields(int classNumber, String sectionCode) {
         if (classNumber <= 0) {
             throw new IllegalArgumentException("Class number must be positive.");
         }
         if (sectionCode == null || sectionCode.trim().isEmpty()) {
             throw new IllegalArgumentException("Section code is required.");
         }
+    }
+
+    private String normalizeMode(String mode) {
+        if (mode == null || mode.trim().isEmpty()) {
+            throw new IllegalArgumentException("Mode of instruction is required.");
+        }
+        String trimmed = mode.trim();
+        if (!"In Person".equals(trimmed) && !"Hybrid".equals(trimmed) && !"Online".equals(trimmed)) {
+            throw new IllegalArgumentException("Mode must be In Person, Hybrid, or Online.");
+        }
+        return trimmed;
+    }
+
+    private String normalizeType(String type) {
         if (type == null || type.trim().isEmpty()) {
             throw new IllegalArgumentException("Section type is required.");
         }
+        String trimmed = type.trim();
+        if (!"LEC".equals(trimmed) && !"LAB".equals(trimmed) && !"SEM".equals(trimmed) && !"ACT".equals(trimmed)) {
+            throw new IllegalArgumentException("Type must be LEC, LAB, SEM, or ACT.");
+        }
+        return trimmed;
     }
 
     private void validateSnapshotCounts(int seatCapacity, int enrolledCount, int openSeats, int waitlistCount) {

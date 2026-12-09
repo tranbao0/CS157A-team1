@@ -270,4 +270,18 @@ class SeedDataTest {
 		}
 		assertTrue(missing.isEmpty(), "Courses with no prerequisite rules for a student's catalog year: " + missing);
 	}
+
+	@Test
+	void everySeededCourseHasDescription() throws SQLException {
+		String sql = "SELECT subject, course_number FROM courses WHERE description IS NULL OR TRIM(description) = '' ORDER BY course_id";
+		List<String> missing = new ArrayList<>();
+		try (Connection connection = Db.getConnection();
+				PreparedStatement stmt = connection.prepareStatement(sql);
+				ResultSet rs = stmt.executeQuery()) {
+			while (rs.next()) {
+				missing.add(rs.getString("subject") + " " + rs.getString("course_number"));
+			}
+		}
+		assertTrue(missing.isEmpty(), "Courses with NULL or blank description: " + missing);
+	}
 }
