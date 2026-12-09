@@ -103,6 +103,21 @@ class AdminSectionServiceTest {
 		} catch (IllegalArgumentException expected) {
 		}
 		try {
+			service.addSection(1, 1, 12345, "01", "", "LEC");
+			fail("Expected IllegalArgumentException for blank mode");
+		} catch (IllegalArgumentException expected) {
+		}
+		try {
+			service.addSection(1, 1, 12345, "01", "Hyflex", "LEC");
+			fail("Expected IllegalArgumentException for invalid mode");
+		} catch (IllegalArgumentException expected) {
+		}
+		try {
+			service.addSection(1, 1, 12345, "01", "In Person", "INVALID");
+			fail("Expected IllegalArgumentException for invalid type");
+		} catch (IllegalArgumentException expected) {
+		}
+		try {
 			service.setSectionStatus(1, "Deleted");
 			fail("Expected IllegalArgumentException for invalid status");
 		} catch (IllegalArgumentException expected) {

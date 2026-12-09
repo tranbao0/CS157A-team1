@@ -8,6 +8,7 @@
 	<title>Admin Sections - CourseCraft</title>
 	<%@ include file="/WEB-INF/jspf/head.jspf" %>
 	<script src="${pageContext.request.contextPath}/js/header.js" defer></script>
+	<script src="${pageContext.request.contextPath}/js/select-menu.js" defer></script>
 </head>
 <body>
 
@@ -25,16 +26,16 @@
 			<p class="admin-muted">Every section or seat snapshot change recomputes bottleneck scores for the term.</p>
 		</div>
 
-		<form method="get" action="${pageContext.request.contextPath}/admin/sections" class="admin-actions">
+		<form method="get" action="${pageContext.request.contextPath}/admin/sections" class="admin-actions admin-term-form">
 			<label class="field__label" for="term-filter">Term</label>
-			<select class="field__input field__select" id="term-filter" name="termId" onchange="this.form.submit()">
+			<select class="field__input field__select" id="term-filter" name="termId" data-menu onchange="this.form.submit()">
 				<c:forEach var="term" items="${terms}">
 					<option value="${term.termId}"<c:if test="${term.termId == selectedTermId}"> selected</c:if>>
 						<c:out value="${term.label}"/>
 					</option>
 				</c:forEach>
 			</select>
-			<button type="submit" class="btn">Load</button>
+			<noscript><button type="submit" class="btn btn--sm">Load</button></noscript>
 		</form>
 	</div>
 
@@ -49,10 +50,10 @@
 		<h2>Add section</h2>
 		<form method="post" action="${pageContext.request.contextPath}/admin/sections" class="stack">
 			<input type="hidden" name="action" value="addSection">
-			<div class="admin-grid">
+			<div class="admin-grid admin-grid--3x2">
 				<div class="field">
 					<label class="field__label" for="add-course">Course</label>
-					<select class="field__input field__select" id="add-course" name="courseId" required>
+					<select class="field__input field__select" id="add-course" name="courseId" data-menu required>
 						<c:forEach var="course" items="${courses}">
 							<option value="${course.courseId}"><c:out value="${course.code}"/></option>
 						</c:forEach>
@@ -61,7 +62,7 @@
 
 				<div class="field">
 					<label class="field__label" for="add-session">Session</label>
-					<select class="field__input field__select" id="add-session" name="sessionId" required>
+					<select class="field__input field__select" id="add-session" name="sessionId" data-menu required>
 						<c:forEach var="sess" items="${sessions}">
 							<option value="${sess.sessionId}"<c:if test="${sess.termId == selectedTermId}"> selected</c:if>>
 								<c:out value="${sess.label}"/>
@@ -82,12 +83,16 @@
 
 				<div class="field">
 					<label class="field__label" for="add-mode">Mode</label>
-					<input class="field__input" type="text" id="add-mode" name="modeOfInstruction" maxlength="20" placeholder="In Person">
+					<select class="field__input field__select" id="add-mode" name="modeOfInstruction" data-menu required>
+						<option value="In Person">In Person</option>
+						<option value="Hybrid">Hybrid</option>
+						<option value="Online">Online</option>
+					</select>
 				</div>
 
 				<div class="field">
 					<label class="field__label" for="add-type">Type</label>
-					<select class="field__input field__select" id="add-type" name="type" required>
+					<select class="field__input field__select" id="add-type" name="type" data-menu required>
 						<option value="LEC">LEC</option>
 						<option value="LAB">LAB</option>
 						<option value="SEM">SEM</option>
@@ -130,11 +135,11 @@
 										<strong><c:out value="${sec.courseCode}"/></strong><br>
 										<span class="admin-muted"><c:out value="${sec.courseTitle}"/></span>
 									</td>
-									<td><c:out value="${sec.sessionLabel}"/></td>
-									<td><c:out value="${sec.classNumber}"/></td>
-									<td><c:out value="${sec.sectionCode}"/></td>
-									<td><c:out value="${sec.type}"/></td>
-									<td><c:out value="${sec.modeOfInstruction}"/></td>
+									<td class="admin-nowrap"><c:out value="${sec.sessionLabel}"/></td>
+									<td class="admin-nowrap"><c:out value="${sec.classNumber}"/></td>
+									<td class="admin-nowrap"><c:out value="${sec.sectionCode}"/></td>
+									<td class="admin-nowrap"><c:out value="${sec.type}"/></td>
+									<td class="admin-nowrap"><c:out value="${sec.modeOfInstruction}"/></td>
 									<td>
 											<span class="admin-badge <c:choose><c:when test='${sec.active}'>admin-badge--active</c:when><c:otherwise>admin-badge--cancelled</c:otherwise></c:choose>">
 											<c:out value="${sec.status}"/>
@@ -155,19 +160,19 @@
 										</c:choose>
 									</td>
 									<td>
-										<div class="admin-actions">
-											<a class="btn" href="${pageContext.request.contextPath}/admin/sections?sectionId=${sec.sectionId}">Edit / Seats</a>
+										<div class="admin-actions admin-actions--table">
+											<a class="btn btn--sm" href="${pageContext.request.contextPath}/admin/sections?sectionId=${sec.sectionId}">Edit / Seats</a>
 											<form method="post" action="${pageContext.request.contextPath}/admin/sections">
 												<input type="hidden" name="sectionId" value="${sec.sectionId}">
 												<input type="hidden" name="termId" value="${selectedTermId}">
 												<c:choose>
 													<c:when test="${sec.active}">
 														<input type="hidden" name="action" value="cancelSection">
-														<button type="submit" class="btn">Cancel</button>
+														<button type="submit" class="btn btn--sm">Cancel</button>
 													</c:when>
 													<c:otherwise>
 														<input type="hidden" name="action" value="reactivateSection">
-														<button type="submit" class="btn">Reactivate</button>
+														<button type="submit" class="btn btn--sm">Reactivate</button>
 													</c:otherwise>
 												</c:choose>
 											</form>
